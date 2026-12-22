@@ -190,6 +190,52 @@
     .report-wrap { overflow-x:auto; }
     .modal-footer { flex-wrap:wrap; }
   }
+  /* dokumen pra asesmen */
+  .dk-tabs { display:flex; gap:22px; border-bottom:1px solid #d5dbe4; margin-bottom:16px; }
+  .dk-tabs button { border:0; background:none; padding:0 2px 9px; color:#5b6475; border-bottom:3px solid transparent; margin-bottom:-1px; }
+  .dk-tabs button.on { color:var(--navy); font-weight:600; border-color:var(--gold); }
+  .dk-step { display:grid; grid-template-columns:repeat(3,1fr); background:#fff; border:1px solid #e5e7eb; border-radius:12px; margin-bottom:16px; overflow:hidden; }
+  .dk-step button { border:0; border-right:1px solid #e5e7eb; background:none; padding:11px 16px; display:flex; gap:11px; align-items:center; text-align:left; }
+  .dk-step button:last-child { border-right:0; }
+  .dk-step b { width:28px; height:28px; border-radius:50%; background:#e5e7eb; color:#374151; display:grid; place-items:center; flex:none; }
+  .dk-step .on { background:#eef4fb; color:var(--navy); font-weight:600; }
+  .dk-step .on b { background:var(--navy); color:#fff; }
+  .dk-step small { display:block; font-weight:400; color:#5b6475; }
+  .dk-card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+  .dk-card > h6 { color:var(--navy); font-weight:700; margin:0 0 12px; }
+  .dk-tbl { width:100%; font-size:13px; }
+  .dk-tbl th { background:#f3f6fa; font-weight:600; padding:8px 10px; white-space:nowrap; }
+  .dk-tbl td { padding:7px 10px; border-top:1px solid #e8ecf1; vertical-align:middle; }
+  .dk-sesi { padding:0; overflow:hidden; }
+  .dk-sesi-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; background:#eef4fb; padding:10px 14px; }
+  .dk-sesi-h input { width:auto; }
+  .dk-hint { color:#7a5200; font-size:12px; margin-top:3px; }
+  .dk-warn { border-color:#d39e00 !important; background-color:#fffaeb !important; }
+  .dk-note { border-radius:9px; padding:9px 13px; font-size:12.5px; background:#EAF1FA; color:#12395f; margin-bottom:10px; }
+  .dk-note.w { background:#FFF3CD; color:#6b4800; }
+  .dk-note ul { margin:4px 0 0; padding-left:18px; }
+  .dk-dok { display:grid; grid-template-columns:minmax(0,1fr) 450px; gap:16px; align-items:start; }
+  .dk-dok tr.on td { background:#eef4fb; }
+  .dk-dok tbody tr { cursor:pointer; }
+  .dk-no { display:flex; align-items:center; gap:4px; white-space:nowrap; color:#5b6475; }
+  .dk-no input { width:66px; }
+  .dk-prev { background:#e9edf2; border:1px solid #e5e7eb; border-radius:12px; padding:12px; position:sticky; top:72px; }
+  .dk-kertas { height:calc(100vh - 170px); min-height:420px; overflow:auto; background:#dfe4ea; border-radius:6px; }
+  .dk-kertas .docx-wrapper { background:none; padding:14px; zoom:.51; }
+  .dk-kertas .docx-wrapper > section.docx { margin-bottom:22px; }
+  .dk-ttd { height:46px; max-width:130px; object-fit:contain; }
+  .dk-drop { border:2px dashed #b9c4d2; border-radius:10px; text-align:center; padding:16px; background:#fafbfd; }
+  .dk-drop img { max-width:220px; max-height:100px; }
+  @media (max-width: 1250px) { .dk-dok { grid-template-columns:1fr; } .dk-prev { position:static; } .dk-kertas { height:560px; } }
+  @media (max-width: 767px) {
+    .dk-step { grid-template-columns:1fr; } .dk-step button { border-right:0; border-bottom:1px solid #e5e7eb; }
+    .dk-tbl thead { display:none; }
+    .dk-tbl, .dk-tbl tbody { display:block; }
+    .dk-tbl tr { display:block; border-top:1px solid #d5dbe4; padding:8px 12px; }
+    .dk-tbl td { display:block; border:0; padding:4px 0; }
+    .dk-tbl td[data-label]::before { content:attr(data-label); display:block; font-size:11.5px; font-weight:600; color:#6b7280; }
+    .dk-kertas .docx-wrapper { zoom:.4; padding:8px; }
+  }
   @media print { .topbar,.side,.no-print { display:none !important; } main { padding:0; } .card-x { border:0; } }
 </style>
 </head>
@@ -787,6 +833,7 @@ async function doSetup(e) {
 function logout(msg) {
   setKotor(false);
   if (S.session) api('logout').catch(() => {});
+  dokReset();
   S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report'; SESI.maks = 0; GEN++;
   const sw = $('sesi-warn'); if (sw) sw.remove();
   sessionStorage.removeItem('lspbm_sesi');
@@ -822,6 +869,7 @@ function renderSide() {
   side.append(h('div', { class: 'sec', text: 'Data' }));
   // Unit kompetensi dikelola di dalam tab Skema.
   S.sheets.filter(s => s !== 'KONTEN' && s !== 'UNIT KOMPETENSI').forEach(s => side.append(link(s, ICON[s], s === 'SKEMA' && S.sheets.includes('UNIT KOMPETENSI') ? 'Skema & Unit' : (LABEL[s] || s))));
+  if (canEdit()) side.append(h('div', { class: 'sec', text: 'Dokumen' }), link('dok', 'fa-file-word', 'Dokumen Pra Asesmen'));
   if (S.user.peran !== 'VIEWER') side.append(h('div', { class: 'sec', text: 'Pengaturan' }));
   S.sheets.filter(s => s === 'KONTEN').forEach(s => side.append(link(s, ICON[s], LABEL[s] || s)));
   if (isSuper()) side.append(link('users', 'fa-users-gear', 'Akun User'));
@@ -835,6 +883,7 @@ function go(view, skema) {
   if (view === 'log') return viewLog('log', 'Riwayat Perubahan');
   if (view === 'loginlog') return viewLog('login_log', 'Riwayat Login');
   if (view === 'users') return viewUsers();
+  if (view === 'dok') return viewDok();
   return viewSheet(view);
 }
 
@@ -1253,6 +1302,13 @@ function askDelete() {
   bootstrap.Modal.getOrCreateInstance($('m-del')).show();
 }
 async function doDelete() {
+  if (S.editing.jalan) {
+    $('md-ok').disabled = true;
+    try { await S.editing.jalan(); bootstrap.Modal.getOrCreateInstance($('m-del')).hide(); }
+    catch (e) { toast(e.message, 'danger'); }
+    finally { $('md-ok').disabled = false; }
+    return;
+  }
   if (S.editing.user) {
     $('md-ok').disabled = true;
     try {
@@ -1725,11 +1781,771 @@ function askDeleteUser(u) {
   bootstrap.Modal.getOrCreateInstance($('m-del')).show();
 }
 
+// ---------- dokumen pra asesmen (SUPERADMIN & EDITOR) ----------
+// Isi template Word tidak ada di file ini; diambil dari Apps Script setelah login.
+const DOK_DAFTAR = [
+  { n: '01', t: 'Surat Permohonan TUK', pre: 'HCC.MUG/LSP.', ttd: ['KETUA'] },
+  { n: '02', t: 'Persetujuan Permohonan TUK', pre: 'HCC.MUG/LOP.', ttd: ['PENYETUJU 1', 'PENYETUJU 2'], ket: 'Merujuk nomor dan tanggal surat 01' },
+  { n: '03', t: 'Surat Tugas Verifikasi TUK', pre: 'MUG.LSP/ST.', ttd: ['KETUA'], ket: () => `Lampiran ${D.keg.RUANG.length} ruang` },
+  { n: '04', t: 'Daftar Periksa Kelengkapan TUK', ttd: ['VERIFIKATOR'], ket: () => `${D.keg.RUANG.length} formulir${D.keg.PENGALAMAN ? ', asesi ' + DOK_ALAMI[D.keg.PENGALAMAN].toLowerCase() : ''}, centang dikosongkan` },
+  { n: '05', t: 'Berita Acara Verifikasi TUK', ttd: ['VERIFIKATOR', 'KEPALA TUK'], ket: 'Hasil dikosongkan' },
+  { n: '06', t: 'SK Penetapan TUK', pre: 'KEP.LSP/', ttd: ['KETUA'], ket: () => `Lampiran ${D.keg.RUANG.length} ruang` },
+  { n: '07', t: 'Surat Tugas Asesor Asesi', ttd: ['KETUA'], ket: () => `${D.sesi.length} surat, satu per sesi` },
+  { n: '08', t: 'SK Penetapan Pelaksanaan', pre: 'KEP.LSP/', ttd: ['KETUA'], ket: 'Lampiran jadwal asesor' }
+];
+const DOK_PERAN = { KETUA: 'Ketua LSP', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University' };
+const DOK_PERAN_DOK = { KETUA: ['01', '03', '06', '07', '08'], 'KEPALA TUK': ['05'], VERIFIKATOR: ['04', '05'], PENYETUJU: ['02'] };
+// Daftar periksa (dokumen 04) dibedakan per skema dan pengalaman asesi.
+const DOK_ALAMI = { BERPENGALAMAN: 'Berpengalaman', 'BELUM BERPENGALAMAN': 'Belum berpengalaman' };
+const DOK_ALAMI_AWAL = {
+  BERPENGALAMAN: { judul: 'Metode Bukti Tidak Langsung - Asesi Berpengalaman', ket: '(Ceklis Portofolio serta menggunakan bukti tambahan Pertanyaan Wawancara)', metode: 'Portofolio' },
+  'BELUM BERPENGALAMAN': { judul: 'Metode Bukti Langsung - Asesi Belum Berpengalaman', ket: '(Kegiatan terstruktur dengan bukti tambahan pertanyaan tertulis dan/atau lisan)', metode: '' }
+};
+const DOK_BAGIAN = { PRASARANA: 'Prasarana', SARANA: 'Sarana', BAHAN: 'Bahan' };
+const D = {};
+function dokReset() { Object.keys(D).forEach(k => delete D[k]); Object.assign(D, { tab: 'keg', init: null, keg: null, sesi: [], step: 1, dok: '07', pilih: DOK_DAFTAR.map(x => x.n), kotor: false, tpl: null, ttd: {}, urut: 0, daftar: null }); }
+dokReset();
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+function tglPanjang(v) { const d = tglD(v); return d ? `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}` : ''; }
+function hariTgl(v) { const d = tglD(v); return d ? `${HARI[d.getDay()]}, ${tglPanjang(v)}` : ''; }
+// ['2027-11-13','2027-11-24','2027-12-10'] -> "13 & 24 November dan 10 Desember 2027"
+function tglGabung(list) {
+  const bl = [];
+  [...new Set(list.filter(tglD))].sort().forEach(v => { const k = v.slice(0, 7); const a = bl.find(x => x.k === k) || (bl.push({ k, h: [] }), bl[bl.length - 1]); a.h.push(+v.slice(8)); });
+  const amp = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' & ' + a[a.length - 1];
+  const t = bl.map((b, i) => { const [y, m] = b.k.split('-'); const nx = bl[i + 1]; return amp(b.h) + ' ' + BULAN[m - 1] + (nx && nx.k.slice(0, 4) === y ? '' : ' ' + y); });
+  return t.length < 2 ? t.join('') : t.slice(0, -1).join(', ') + ' dan ' + t[t.length - 1];
+}
+function judulNama(s) {
+  const besar = /^(KKNI|IT|ICT|AI|TUK|LSP|I|II|III|IV|V|VI|VII|VIII|IX)$/, kecil = /^(DAN|DI|IN|ATAU|UNTUK|PADA|OF|THE)$/;
+  return String(s || '').trim().split(/\s+/).map((w, i) => { const u = w.toUpperCase(); return besar.test(u) ? u : i && kecil.test(u) ? u.toLowerCase() : u.charAt(0) + u.slice(1).toLowerCase(); }).join(' ');
+}
+const dokJudul = k => `${k['SKEMA SINGKAT'] || 'Skema'} Batch ${k.BATCH || '…'}`;
+const pejabat = id => D.init.pejabat.find(p => p.ID === id) || null;
+// daftar periksa untuk satu skema + pengalaman (null bila belum dibuat)
+const dokMetode = (kode, alami) => D.init.metode.find(m => m['KODE SKEMA LSP'] === kode && m.PENGALAMAN === alami) || null;
+const dokBarisPeriksa = (kode, alami) => D.init.periksa.filter(x => x['KODE SKEMA LSP'] === kode && x.PENGALAMAN === alami);
+const dokNamaSkema = kode => judulNama((D.init.skema.find(s => s['KODE SKEMA LSP'] === kode) || {})['NAMA SKEMA SINGKAT']) || kode;
+const dokAdaKotor = () => !!(D.kotor || (D.daftar && D.daftar.kotor));
+// Alasan dokumen 04 perlu dicek; '' bila daftarnya siap.
+function dokCek04(k) {
+  if (!k['KODE SKEMA LSP']) return '';
+  if (!k.PENGALAMAN) return 'Pengalaman asesi belum dipilih, jadi dokumen 04 belum bisa dibuat';
+  const m = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN), nm = `${dokNamaSkema(k['KODE SKEMA LSP'])} (${DOK_ALAMI[k.PENGALAMAN].toLowerCase()})`;
+  if (!m) return `Daftar periksa ${nm} belum ada, jadi dokumen 04 belum bisa dibuat`;
+  return m.STATUS === 'SIAP' ? '' : `Daftar periksa ${nm} belum dicek. Periksa isinya sebelum dokumen 04 dipakai`;
+}
+const dokBisa04 = k => !!(k.PENGALAMAN && dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN));
+function dokKotor() { D.kotor = true; setKotor(true); const s = $('dk-status'); if (s) s.textContent = 'Belum disimpan'; }
+
+async function viewDok(paksa) {
+  const main = $('main');
+  if (!D.init || paksa) {
+    main.textContent = '';
+    main.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Memuat data…'));
+    try { D.init = await api('dok_init'); }
+    catch (e) { if (S.view === 'dok') { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: e.message })); } return; }
+  }
+  if (S.view !== 'dok') return;
+  main.textContent = '';
+  const tab = (id, t) => h('button', { type: 'button', class: D.tab === id ? 'on' : '', onclick: () => { D.tab = id; viewDok(); } }, t);
+  main.append(h('h4', { class: 'fw-bold mb-3' }, h('i', { class: 'fas fa-file-word me-2', style: 'color:var(--navy)' }), 'Dokumen Pra Asesmen'),
+    h('div', { class: 'dk-tabs' }, tab('keg', 'Kegiatan'), tab('pej', 'Pejabat & tanda tangan'), tab('per', 'Daftar periksa'), tab('lok', 'Lokasi')));
+  const box = h('div', { id: 'dk-box' });
+  main.append(box);
+  if (D.tab === 'pej') dokPejabat(box); else if (D.tab === 'per') dokPeriksa(box); else if (D.tab === 'lok') dokLokasi(box); else if (D.keg) dokEditor(box); else dokDaftar(box);
+}
+
+// --- daftar kegiatan
+function dokDaftar(box) {
+  const list = D.init.kegiatan.slice().sort((a, b) => (b.DIUBAH || '').localeCompare(a.DIUBAH || ''));
+  const kosong = Object.keys(DOK_PERAN).filter(p => !D.init.pejabat.some(x => x.PERAN.includes(p)));
+  if (kosong.length) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }),
+    `Belum ada pejabat untuk: ${kosong.map(p => DOK_PERAN[p]).join(', ')}. ` + (isSuper() ? 'Isi dulu di tab Pejabat & tanda tangan.' : 'Minta Superadmin mengisinya.')));
+  box.append(h('div', { class: 'd-flex mb-3' }, h('button', { class: 'btn btn-gold ms-auto', type: 'button', onclick: () => dokBaru() }, h('i', { class: 'fas fa-plus me-1' }), 'Kegiatan baru')));
+  const body = list.map(k => h('tr', null,
+    h('td', { 'data-label': 'Kegiatan' }, h('span', { class: 'fw-semibold', text: dokJudul(k) }), h('div', { class: 'small text-muted', text: [k.PENGALAMAN ? 'Asesi ' + DOK_ALAMI[k.PENGALAMAN].toLowerCase() : '', k['NAMA TUK'] ? 'TUK ' + k['NAMA TUK'] : ''].filter(Boolean).join(' · ') })),
+    h('td', { 'data-label': 'Tanggal uji', text: tglGabung(k.ringkas.tanggal) || '—' }),
+    h('td', { 'data-label': 'Jadwal', text: `${k.ringkas.sesi} sesi, ${k.ringkas.asesi} asesi` }),
+    h('td', { 'data-label': 'Diubah' }, waktuStr(k.DIUBAH), h('div', { class: 'small text-muted', text: k.OLEH })),
+    h('td', { class: 'text-nowrap text-end' },
+      h('button', { class: 'btn btn-sm btn-navy me-1', type: 'button', onclick: () => dokBuka(k.ID) }, 'Buka'),
+      h('button', { class: 'btn btn-sm btn-outline-secondary me-1', type: 'button', title: 'Buat kegiatan baru dengan data yang sama, tanpa jadwal dan nomor surat', onclick: () => dokBaru(k) }, 'Salin'),
+      isSuper() ? h('button', { class: 'btn btn-sm btn-outline-danger', type: 'button', 'aria-label': 'Hapus ' + dokJudul(k), onclick: () => dokTanyaHapus(dokJudul(k), 'Jadwal peserta di kegiatan ini ikut terhapus. Data di tab Asesi tidak berubah.', async () => { await api('dok_hapus', { id: k.ID }); toast('Kegiatan dihapus'); viewDok(true); }) }, h('i', { class: 'fas fa-trash' })) : null)));
+  box.append(h('div', { class: 'dk-card p-0 overflow-hidden' }, h('table', { class: 'dk-tbl' },
+    h('thead', null, h('tr', null, ['Kegiatan', 'Tanggal uji', 'Jadwal', 'Diubah', ''].map(x => h('th', { text: x })))),
+    h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: 5, class: 'text-center text-muted py-5', text: 'Belum ada kegiatan. Klik "Kegiatan baru" untuk mulai.' }))))));
+}
+function dokTanyaHapus(nama, ket, jalan) {
+  S.editing = { jalan };
+  $('md-body').textContent = '';
+  $('md-body').append(h('p', { class: 'fw-semibold mb-1', text: nama }), h('p', { class: 'small text-muted mb-0', text: ket }));
+  bootstrap.Modal.getOrCreateInstance($('m-del')).show();
+}
+// Konfirmasi dengan judul dan tombol sendiri; tulisan modal dikembalikan setelah ditutup.
+function dokTanya(judul, tombol, ket, jalan) {
+  const m = $('m-del'), jd = m.querySelector('.modal-title'), ok = $('md-ok'), lama = [jd.textContent, [...ok.childNodes]];
+  dokTanyaHapus('', ket, jalan);
+  jd.textContent = judul; ok.textContent = tombol;
+  m.addEventListener('hidden.bs.modal', () => { jd.textContent = lama[0]; ok.replaceChildren(...lama[1]); }, { once: true });
+}
+function dokBaru(dari) {
+  const akhir = dari || D.init.kegiatan.slice().sort((a, b) => (b.DIUBAH || '').localeCompare(a.DIUBAH || ''))[0] || {};
+  const satu = p => { const x = D.init.pejabat.filter(y => y.PERAN.includes(p)); return x.length === 1 ? x[0].ID : ''; };
+  const ada = id => pejabat(id) ? id : '';
+  const k = { ID: '', VERSI: '', 'KODE SKEMA LSP': '', 'SKEMA DI SURAT': '', 'SKEMA SINGKAT': '', BATCH: '', PENGALAMAN: '', 'METODE ASESMEN': '',
+    'KODE TUK': akhir['KODE TUK'] || '', 'NAMA TUK': akhir['NAMA TUK'] || '', 'WAKTU MULAI': akhir['WAKTU MULAI'] || '08:00 WIB', 'TANGGAL VERIFIKASI': '',
+    PERLENGKAPAN: akhir.PERLENGKAPAN || 'Meja, kursi, ATK dan layar presentasi', 'BEBAN ANGGARAN': akhir['BEBAN ANGGARAN'] || '',
+    KETUA: ada(akhir.KETUA) || satu('KETUA'), 'KEPALA TUK': ada(akhir['KEPALA TUK']) || satu('KEPALA TUK'), VERIFIKATOR: ada(akhir.VERIFIKATOR) || satu('VERIFIKATOR'),
+    'PENYETUJU 1': ada(akhir['PENYETUJU 1']) || satu('PENYETUJU'), 'PENYETUJU 2': ada(akhir['PENYETUJU 2']), RUANG: [], DOKUMEN: {} };
+  if (dari) { ['KODE SKEMA LSP', 'SKEMA DI SURAT', 'SKEMA SINGKAT', 'PENGALAMAN', 'METODE ASESMEN'].forEach(c => { k[c] = dari[c]; }); k.RUANG = dari.RUANG.map(r => Object.assign({}, r)); }
+  if (!k['KODE TUK']) { const t = D.init.tuk[0]; if (t) { k['KODE TUK'] = String(t['KODE TUK']); k['NAMA TUK'] = judulNama(t['NAMA TUK']); } }
+  if (!k.RUANG.length) k.RUANG.push({ ruang: '', lokasi: (D.init.lokasi[0] || {})['NAMA LOKASI'] || '' });
+  // 04 dan 05 awalnya tanpa tanda tangan: centang dan hasilnya belum diisi verifikator.
+  DOK_DAFTAR.forEach(d => { k.DOKUMEN[d.n] = { no: '', tgl: '', ttd: '' }; });
+  D.keg = k; D.sesi = [dokSesiBaru()]; D.step = 1; D.kotor = false; D.ttd = {}; D.pilih = DOK_DAFTAR.map(x => x.n);
+  viewDok();
+}
+const dokBarisBaru = () => ({ ruang: '', met: '', nip: '', nama: '' });
+const dokSesiBaru = () => ({ tanggal: '', mulai: '', selesai: '', no: '', tgl: '', peserta: [dokBarisBaru()], buka: true });
+async function dokBuka(id, step) {
+  busy(true);
+  try {
+    const d = await api('dok_get', { id });
+    D.keg = d.kegiatan;
+    DOK_DAFTAR.forEach(x => { D.keg.DOKUMEN[x.n] = Object.assign({ no: '', tgl: '', ttd: '' }, D.keg.DOKUMEN[x.n]); });
+    const m = new Map();
+    d.jadwal.forEach(r => {
+      if (!m.has(r.SESI)) m.set(r.SESI, { tanggal: r.TANGGAL, mulai: r['JAM MULAI'], selesai: r['JAM SELESAI'], no: r['NOMOR SURAT'], tgl: r['TANGGAL SURAT'], peserta: [], buka: m.size < 3 });
+      m.get(r.SESI).peserta.push({ ruang: r.RUANG, met: r['MET ASESOR'], nip: r['NIP ASESI'], nama: r['NAMA ASESI'] });
+    });
+    D.sesi = [...m.values()]; if (!D.sesi.length) D.sesi = [dokSesiBaru()];
+    D.step = step || 1; D.kotor = false; D.ttd = {}; D.pilih = DOK_DAFTAR.map(x => x.n);
+    viewDok();
+  } catch (e) { toast(e.message, 'danger'); } finally { busy(false); }
+}
+let dokSedangSimpan = null;
+// Menyimpan bila ada perubahan. true = tersimpan.
+async function dokSimpan(selaluPesan) {
+  if (dokSedangSimpan) return dokSedangSimpan;
+  if (!D.kotor && D.keg.ID) { if (selaluPesan) toast('Sudah tersimpan'); return true; }
+  const k = D.keg;
+  if (!k['KODE SKEMA LSP'] || !String(k.BATCH).trim()) { toast('Pilih skema dan isi batch dulu.', 'warning'); if (D.step !== 1) { D.step = 1; viewDok(); } return false; }
+  const jadwal = D.sesi.flatMap((s, i) => s.peserta.map(p => ({ SESI: i + 1, TANGGAL: s.tanggal, 'JAM MULAI': s.mulai, 'JAM SELESAI': s.selesai, 'NOMOR SURAT': s.no, 'TANGGAL SURAT': s.tgl,
+    RUANG: p.ruang, 'MET ASESOR': p.met, 'NIP ASESI': p.nip, 'NAMA ASESI': p.nama })));
+  dokSedangSimpan = (async () => {
+    D.kotor = false;   // perubahan yang diketik selama menyimpan akan menandainya lagi
+    try {
+      const r = await api('dok_simpan', { kegiatan: k, jadwal });
+      k.ID = r.id; k.VERSI = r.versi; k.DIUBAH = r.diubah; D.ttd = {};
+      const ring = { sesi: D.sesi.length, asesi: jadwal.filter(x => x['NAMA ASESI'] || x['NIP ASESI']).length, tanggal: [...new Set(D.sesi.map(s => s.tanggal).filter(Boolean))].sort() };
+      D.init.kegiatan = D.init.kegiatan.filter(x => x.ID !== k.ID).concat(Object.assign(JSON.parse(JSON.stringify(k)), { OLEH: S.user.username, ringkas: ring }));
+      setKotor(dokAdaKotor());
+      const st = $('dk-status'); if (st) st.textContent = D.kotor ? 'Belum disimpan' : 'Tersimpan ' + waktu(r.diubah).jam;
+      if (selaluPesan) toast('Tersimpan');
+      return true;
+    } catch (e) { D.kotor = true; setKotor(true); toast(e.message, 'danger'); return false; }
+  })();
+  try { return await dokSedangSimpan; } finally { dokSedangSimpan = null; }
+}
+
+// --- editor 3 langkah
+async function dokLangkah(n) {
+  if (n === D.step) return;
+  if ((D.kotor || !D.keg.ID) && !(await dokSimpan())) return;
+  D.step = n; viewDok(); window.scrollTo(0, 0);
+}
+function dokEditor(box) {
+  const k = D.keg;
+  const nA = D.sesi.reduce((a, s) => a + s.peserta.filter(p => p.nama || p.nip).length, 0);
+  box.append(h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-3' },
+    h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: async () => { if (D.kotor && (k.ID || k['KODE SKEMA LSP']) && !(await dokSimpan())) return; D.keg = null; D.kotor = false; setKotor(dokAdaKotor()); viewDok(); } }, h('i', { class: 'fas fa-arrow-left me-1' }), 'Semua kegiatan'),
+    h('b', { style: 'font-size:1.05rem', id: 'dk-judul', text: dokJudul(k) }),
+    h('span', { id: 'dk-status', class: 'ms-auto small text-muted', text: D.kotor ? 'Belum disimpan' : k.DIUBAH ? 'Tersimpan ' + waktuStr(k.DIUBAH) : 'Kegiatan baru' })),
+    h('div', { class: 'dk-step' }, [['Data kegiatan', 'Diisi sekali untuk semua dokumen'], ['Jadwal peserta', `${D.sesi.length} sesi, ${nA} asesi`], ['Dokumen', '8 dokumen Word']].map(([a, b], i) =>
+      h('button', { type: 'button', class: D.step === i + 1 ? 'on' : '', 'aria-current': D.step === i + 1 ? 'step' : null, onclick: () => dokLangkah(i + 1) }, h('b', { text: String(i + 1) }), h('span', null, a, h('small', { text: b }))))));
+  [null, dokLangkah1, dokLangkah2, dokLangkah3][D.step](box);
+}
+const dokField = (label, el, cls) => { const id = 'dk-f' + (++D.urut); el.id = id; return h('div', { class: (cls || 'col-12') }, h('label', { class: 'form-label', for: id, text: label }), el); };
+const dokInput = (o, key, attrs) => h('input', Object.assign({ class: 'form-control', value: o[key] || '', oninput: e => { o[key] = e.target.value; dokKotor(); } }, attrs));
+function dokSelect(o, key, opts, kosong, sesudah) {
+  const ada = !o[key] || opts.some(x => x[0] === o[key]);
+  return h('select', { class: 'form-select', onchange: e => { o[key] = e.target.value; dokKotor(); if (sesudah) sesudah(); } },
+    kosong !== null ? h('option', { value: '', text: kosong || 'Pilih…' }) : null, ada ? null : h('option', { value: o[key], text: o[key], selected: true }),
+    opts.map(([v, t]) => h('option', { value: v, text: t, selected: o[key] === v })));
+}
+function dokBawah(box, kiri, lanjut, n) {
+  box.append(h('div', { class: 'd-flex flex-wrap align-items-center gap-2' }, kiri, h('button', { class: 'btn btn-light border ms-auto', type: 'button', onclick: () => dokSimpan(true) }, 'Simpan draf'),
+    lanjut ? h('button', { class: 'btn btn-navy', type: 'button', onclick: () => dokLangkah(n) }, lanjut) : null));
+}
+function dokLangkah1(box) {
+  const k = D.keg, I = D.init;
+  const surat = dokInput(k, 'SKEMA DI SURAT');
+  const skema = I.skema.filter(s => String(s['STATUS SKEMA']).toUpperCase() === 'AKTIF' || s['KODE SKEMA LSP'] === k['KODE SKEMA LSP']);
+  const pilihSkema = () => {
+    const s = I.skema.find(x => x['KODE SKEMA LSP'] === k['KODE SKEMA LSP']) || {};
+    k['SKEMA DI SURAT'] = judulNama(s.NAMA); k['SKEMA SINGKAT'] = judulNama(s['NAMA SKEMA SINGKAT']); surat.value = k['SKEMA DI SURAT']; $('dk-judul').textContent = dokJudul(k); pilihAlami();
+  };
+  const orang = p => I.pejabat.filter(x => x.PERAN.includes(p)).map(x => [x.ID, x.NAMA]);
+  const batch = dokInput(k, 'BATCH', { maxlength: 40 }); batch.addEventListener('input', () => { $('dk-judul').textContent = dokJudul(k); });
+  const metode = dokInput(k, 'METODE ASESMEN', { list: 'dk-metode', maxlength: 120 }), info04 = h('div', { class: 'col-12' });
+  // metode asesmen mengikuti daftar periksanya, tetapi tetap bisa diubah
+  const isiInfo = () => {
+    info04.textContent = '';
+    if (!k['KODE SKEMA LSP'] || !k.PENGALAMAN) return;
+    const cek = dokCek04(k);
+    info04.append(h('div', { class: 'dk-note mb-0 d-flex flex-wrap align-items-center gap-2' + (cek ? ' w' : '') }, h('i', { class: 'fas ' + (cek ? 'fa-triangle-exclamation' : 'fa-circle-check') }),
+      h('span', { class: 'me-auto', text: cek || `Dokumen 04 memakai daftar periksa ${dokNamaSkema(k['KODE SKEMA LSP'])}, ${DOK_ALAMI[k.PENGALAMAN].toLowerCase()}.` }),
+      h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => dokBukaDaftar(k['KODE SKEMA LSP'], k.PENGALAMAN) }, dokBisa04(k) ? 'Lihat daftar' : 'Buat daftar')));
+  };
+  const pilihAlami = () => {
+    if (k.PENGALAMAN) { const m = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN); k['METODE ASESMEN'] = m ? m['METODE ASESMEN'] : DOK_ALAMI_AWAL[k.PENGALAMAN].metode; metode.value = k['METODE ASESMEN']; }
+    isiInfo();
+  };
+  isiInfo();
+  const tb = h('tbody');
+  const gambar = () => {
+    tb.textContent = '';
+    k.RUANG.forEach((r, i) => {
+      const tgl = tglGabung(D.sesi.filter(s => s.peserta.some(p => p.ruang === r.ruang && r.ruang)).map(s => s.tanggal));
+      const nm = h('input', { class: 'form-control form-control-sm', value: r.ruang, 'aria-label': 'Nama ruang ' + (i + 1), maxlength: 60, placeholder: 'mis. Toba',
+        onchange: e => { const lama = r.ruang, baru = e.target.value.trim();   // nama di jadwal ikut berubah
+          if (k.RUANG.some((x, j) => j !== i && x.ruang.toLowerCase() === baru.toLowerCase() && baru)) { toast(`Ruang ${baru} sudah ada`, 'warning'); e.target.value = lama; return; }
+          r.ruang = baru; if (lama) D.sesi.forEach(s => s.peserta.forEach(p => { if (p.ruang === lama) p.ruang = baru; })); dokKotor(); } });
+      const lk = dokSelect(r, 'lokasi', I.lokasi.map(l => [l['NAMA LOKASI'], l['NAMA LOKASI']]), 'Pilih lokasi'); lk.classList.add('form-select-sm'); lk.setAttribute('aria-label', 'Lokasi ruang ' + (i + 1));
+      tb.append(h('tr', null, h('td', { class: 'd-none d-md-table-cell', text: String(i + 1) }), h('td', { 'data-label': 'Ruang' }, nm), h('td', { 'data-label': 'Lokasi' }, lk), h('td', { 'data-label': 'Tanggal uji (dari jadwal)', class: 'text-muted', text: tgl || '—' }),
+        h('td', { class: 'text-end' }, h('button', { class: 'btn btn-sm text-danger', type: 'button', 'aria-label': 'Hapus ruang ' + (r.ruang || i + 1), onclick: () => {
+          if (r.ruang && D.sesi.some(s => s.peserta.some(p => p.ruang === r.ruang))) { toast(`Ruang ${r.ruang} masih dipakai di jadwal.`, 'warning'); return; }
+          k.RUANG.splice(i, 1); dokKotor(); gambar(); } }, h('i', { class: 'fas fa-trash' })))));
+    });
+  };
+  gambar();
+  box.append(h('div', { class: 'row g-3' },
+    h('div', { class: 'col-xl-8' },
+      h('div', { class: 'dk-card' }, h('h6', { text: 'Kegiatan' }), h('div', { class: 'row g-3' },
+        dokField('Skema', dokSelect(k, 'KODE SKEMA LSP', skema.map(s => [s['KODE SKEMA LSP'], judulNama(s['NAMA SKEMA SINGKAT'])]), 'Pilih skema', pilihSkema), 'col-md-6'),
+        dokField('Batch', batch, 'col-md-6'),
+        dokField('Pengalaman asesi', dokSelect(k, 'PENGALAMAN', Object.entries(DOK_ALAMI), 'Pilih…', pilihAlami), 'col-md-6'), dokField('Metode asesmen (dokumen 04)', metode, 'col-md-6'), info04,
+        dokField('TUK', dokSelect(k, 'KODE TUK', I.tuk.map(t => [String(t['KODE TUK']), judulNama(t['NAMA TUK'])]), 'Pilih TUK', () => { const t = I.tuk.find(x => String(x['KODE TUK']) === k['KODE TUK']) || {}; k['NAMA TUK'] = judulNama(t['NAMA TUK']); }), 'col-md-6'),
+        dokField('Waktu mulai', dokInput(k, 'WAKTU MULAI'), 'col-6 col-md-3'), dokField('Tanggal verifikasi TUK', dokInput(k, 'TANGGAL VERIFIKASI', { type: 'date' }), 'col-6 col-md-3'),
+        dokField('Nama skema di surat (otomatis dari data Skema, bisa disesuaikan)', surat)),
+        h('datalist', { id: 'dk-metode' }, [...new Set(['Portofolio', 'Proyek Kerja', 'Daftar Instruksi Terstruktur'].concat(I.metode.map(m => m['METODE ASESMEN'])))].filter(Boolean).map(x => h('option', { value: x })))),
+      h('div', { class: 'dk-card' }, h('div', { class: 'd-flex align-items-center mb-2' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Ruang yang dipakai' }),
+        h('button', { class: 'btn btn-sm btn-outline-secondary ms-auto', type: 'button', onclick: () => { const l = k.RUANG[k.RUANG.length - 1]; k.RUANG.push({ ruang: '', lokasi: l ? l.lokasi : '' }); dokKotor(); gambar(); tb.lastChild.querySelector('input').focus(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah ruang')),
+        h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Ruang', 'Lokasi', 'Tanggal uji (dari jadwal)', ''].map(x => h('th', { text: x })))), tb))),
+    h('div', { class: 'col-xl-4' },
+      h('div', { class: 'dk-card' }, h('h6', { text: 'Pejabat' }), h('div', { class: 'row g-3' },
+        dokField('Ketua LSP', dokSelect(k, 'KETUA', orang('KETUA'))), dokField('Kepala TUK', dokSelect(k, 'KEPALA TUK', orang('KEPALA TUK'))), dokField('Verifikator TUK', dokSelect(k, 'VERIFIKATOR', orang('VERIFIKATOR'))),
+        dokField('Penyetuju Mandiri University (surat 02)', dokSelect(k, 'PENYETUJU 1', orang('PENYETUJU'))), dokField('Penyetuju kedua (opsional)', dokSelect(k, 'PENYETUJU 2', orang('PENYETUJU'), 'Tidak ada')))),
+      h('div', { class: 'dk-card' }, h('h6', { text: 'Isi surat permohonan (01 dan 02)' }), h('div', { class: 'row g-3' },
+        dokField('Perlengkapan', dokInput(k, 'PERLENGKAPAN')), dokField('Beban anggaran (URC, IO, GL)', dokInput(k, 'BEBAN ANGGARAN', { placeholder: 'URC. …, IO. …, GL. …' })))))));
+  dokBawah(box, h('span', { class: 'dk-note mb-0' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Perlengkapan, anggaran, dan pejabat terisi dari kegiatan terakhir dan bisa diubah.'), 'Lanjut ke jadwal', 2);
+}
+
+// Semua hal yang perlu dicek. s = indeks sesi, p = indeks peserta, f = kolom.
+function dokCek() {
+  const k = D.keg, o = [], tambah = (t, s, p, f) => o.push({ t, s, p, f });
+  const verif = k['TANGGAL VERIFIKASI'], dipakai = new Set(), nip = {}, noST = {};
+  D.sesi.forEach((s, i) => {
+    const nm = 'Sesi ' + (i + 1);
+    if (!s.tanggal) tambah(nm + ': tanggal belum diisi', i, null, 'tanggal');
+    if (!s.mulai || !s.selesai) tambah(nm + ': jam belum lengkap', i, null, 'jam');
+    else if (s.selesai <= s.mulai) tambah(nm + ': jam selesai harus setelah jam mulai', i, null, 'jam');
+    if (s.no) (noST[s.no.trim()] = noST[s.no.trim()] || []).push(nm);
+    if (s.tgl && s.tanggal && s.tgl > s.tanggal) tambah(nm + ': tanggal surat tugas setelah tanggal uji', i, null, 'tgl');
+    if (verif && s.tanggal && verif > s.tanggal) tambah(nm + ': tanggal uji sebelum tanggal verifikasi TUK', i, null, 'tanggal');
+    s.peserta.forEach((p, j) => {
+      const siapa = `${nm} baris ${j + 1}`;
+      if (!p.nama && !p.nip && !p.met && !p.ruang) { tambah(siapa + ': belum diisi', i, j, 'nama'); return; }
+      if (!p.ruang) tambah(siapa + ': ruang belum dipilih', i, j, 'ruang'); else dipakai.add(p.ruang);
+      if (p.ruang && !k.RUANG.some(r => r.ruang === p.ruang)) tambah(siapa + `: ruang ${p.ruang} tidak ada di Data kegiatan`, i, j, 'ruang');
+      const a = D.init.asesor[p.met];
+      if (!p.met) tambah(siapa + ': asesor belum dipilih', i, j, 'met');
+      else if (a) {
+        if (String(a.st).toUpperCase() === 'EXPIRED') tambah(`${siapa}: sertifikat asesor ${a.n} sudah expired`, i, j, 'met');
+        if (!a.s.includes(k['KODE SKEMA LSP'])) tambah(`${siapa}: ${a.n} tidak terdaftar untuk skema ini`, i, j, 'met');
+      }
+      if (!p.nama) tambah(siapa + ': nama asesi belum diisi', i, j, 'nama');
+      if (!p.nip) tambah(siapa + ': NIP belum diisi', i, j, 'nip');
+      else { if (nip[p.nip]) tambah(`${siapa}: NIP sama dengan ${nip[p.nip]}`, i, j, 'nip'); else nip[p.nip] = siapa; }
+      // bentrok jam: sesi yang sama atau sesi lain yang jamnya beririsan
+      D.sesi.forEach((s2, i2) => {
+        if (i2 > i || !s.tanggal || s2.tanggal !== s.tanggal) return;
+        const iris = i2 === i || (s.mulai && s.selesai && s2.mulai && s2.selesai && s.mulai < s2.selesai && s2.mulai < s.selesai);
+        if (!iris) return;
+        const kena = f => s2.peserta.find((q, j2) => (i2 < i || j2 < j) && q[f] && q[f] === p[f]);
+        const bA = kena('met'), bR = kena('ruang');
+        if (bA) tambah(`${siapa}: ${a ? a.n : 'asesor'} sudah bertugas di ruang ${bA.ruang || '…'} pada jam yang sama`, i, j, 'met');
+        if (bR) tambah(`${siapa}: ruang ${p.ruang} sudah dipakai pada jam yang sama`, i, j, 'ruang');
+      });
+    });
+  });
+  const d03 = (k.DOKUMEN['03'] || {}).no; if (d03 && noST[d03.trim()]) noST[d03.trim()].push('surat 03');
+  Object.keys(noST).forEach(n => { if (noST[n].length > 1) tambah(`Nomor MUG.LSP/ST.${n} dipakai lebih dari sekali: ${noST[n].join(', ')}`); });
+  k.RUANG.forEach((r, i) => { if (!r.ruang) tambah(`Ruang ${i + 1}: nama belum diisi`); else if (!dipakai.has(r.ruang)) tambah(`Ruang ${r.ruang} belum dipakai di jadwal`); if (!D.init.lokasi.some(l => l['NAMA LOKASI'] === r.lokasi)) tambah(`Ruang ${r.ruang || i + 1}: lokasi belum dipilih`); });
+  if (!verif) tambah('Tanggal verifikasi TUK belum diisi');
+  [['KETUA', 'Ketua LSP'], ['KEPALA TUK', 'Kepala TUK'], ['VERIFIKATOR', 'Verifikator'], ['PENYETUJU 1', 'Penyetuju surat 02']].forEach(([c, t]) => { if (!pejabat(k[c])) tambah(t + ' belum dipilih'); });
+  if (pejabat(k.VERIFIKATOR) && !pejabat(k.VERIFIKATOR).MET) tambah('No. MET verifikator belum diisi (dipakai di surat 03)');
+  if (!k['BEBAN ANGGARAN']) tambah('Beban anggaran kosong: kalimat anggaran di surat 01 tidak ditampilkan');
+  return o;
+}
+function dokLangkah2(box) {
+  const k = D.keg;
+  const kartu = h('div', { class: 'sum-cards' }), wadah = h('div');
+  const hitung = () => {
+    const cek = dokCek().filter(x => x.s !== undefined);
+    const semua = D.sesi.flatMap(s => s.peserta);
+    kartu.textContent = '';
+    [['Sesi', D.sesi.length], ['Asesi', semua.filter(p => p.nama || p.nip).length], ['Asesor', new Set(semua.map(p => p.met).filter(Boolean)).size], ['Ruang', new Set(semua.map(p => p.ruang).filter(Boolean)).size], ['Perlu dicek', cek.length]]
+      .forEach(([t, n], i) => kartu.append(h('div', { class: 'sum-card static' + (i === 4 && n ? ' w-yellow' : '') }, h('span', { class: 'sc-l', text: t }), h('span', { class: 'sc-n', text: String(n) }))));
+    // tandai kolom yang perlu dicek; kolom yang sekadar masih kosong tidak diberi tulisan
+    wadah.querySelectorAll('.dk-warn').forEach(e => e.classList.remove('dk-warn'));
+    wadah.querySelectorAll('.dk-hint').forEach(e => e.remove());
+    cek.forEach(x => {
+      if (/belum/.test(x.t) && !/expired/.test(x.t)) return;
+      const el = wadah.querySelector(`[data-k="${x.s}|${x.p === null ? '' : x.p}|${x.f}"]`); if (!el) return;
+      el.classList.add('dk-warn'); el.insertAdjacentElement(x.p === null ? 'beforebegin' : 'afterend', h('div', { class: 'dk-hint' }, h('i', { class: 'fas fa-triangle-exclamation me-1' }), x.t.replace(/^Sesi \d+( baris \d+)?: /, '')));
+    });
+  };
+  const ubah = () => { dokKotor(); hitung(); };
+  const asesor = D.init.asesor, skemaIni = k['KODE SKEMA LSP'];
+  const pilA = Object.keys(asesor).filter(m => asesor[m].s.includes(skemaIni)).sort((a, b) => asesor[a].n.localeCompare(asesor[b].n, 'id')).map(m => [m, asesor[m].n + (String(asesor[m].st).toUpperCase() === 'EXPIRED' ? ' (Expired)' : '')]);
+  const pilR = () => k.RUANG.filter(r => r.ruang).map(r => [r.ruang, r.ruang]);
+  const gambar = () => {
+    wadah.textContent = '';
+    D.sesi.forEach((s, i) => {
+      const kunci = (f, j) => `${i}|${j === undefined ? '' : j}|${f}`;
+      const inp = (o, key, attrs, j, f) => h('input', Object.assign({ class: 'form-control form-control-sm', value: o[key] || '', 'data-k': kunci(f || key, j), oninput: e => { o[key] = e.target.value; dokKotor(); }, onchange: hitung }, attrs));
+      const sel = (o, key, opts, kos, j, label) => { const e = h('select', { class: 'form-select form-select-sm', 'aria-label': label, 'data-k': kunci(key, j), onchange: ev => { o[key] = ev.target.value; ubah(); } }, h('option', { value: '', text: kos }),
+        !o[key] || opts.some(x => x[0] === o[key]) ? null : h('option', { value: o[key], text: key === 'met' && asesor[o[key]] ? asesor[o[key]].n : o[key], selected: true }), opts.map(([v, t]) => h('option', { value: v, text: t, selected: o[key] === v }))); return e; };
+      const tahun = (s.tgl || s.tanggal || today()).slice(0, 4);
+      wadah.append(h('div', { class: 'dk-card dk-sesi' },
+        h('div', { class: 'dk-sesi-h' },
+          h('button', { class: 'btn btn-sm p-0 fw-bold', style: 'color:var(--navy)', type: 'button', 'aria-expanded': String(!!s.buka), onclick: () => { s.buka = !s.buka; gambar(); } }, h('i', { class: 'fas fa-fw ' + (s.buka ? 'fa-chevron-down' : 'fa-chevron-right') }), ' Sesi ' + (i + 1)),
+          inp(s, 'tanggal', { type: 'date', 'aria-label': 'Tanggal uji sesi ' + (i + 1) }), inp(s, 'mulai', { type: 'time', 'aria-label': 'Jam mulai' }, undefined, 'jam'), h('span', { class: 'small', text: 's.d.' }), inp(s, 'selesai', { type: 'time', 'aria-label': 'Jam selesai' }, undefined, 'jam2'),
+          h('span', { class: 'small text-muted ms-lg-auto', text: 'Surat tugas MUG.LSP/ST.' }), inp(s, 'no', { style: 'width:74px', 'aria-label': 'Nomor surat tugas', maxlength: 30 }), h('span', { class: 'small text-muted', text: `/${tahun}, tanggal` }), inp(s, 'tgl', { type: 'date', 'aria-label': 'Tanggal surat tugas' }),
+          h('span', { class: 'small text-muted', text: s.buka ? '' : `${s.peserta.filter(p => p.nama || p.nip).length} asesi` }),
+          h('button', { class: 'btn btn-sm text-danger', type: 'button', 'aria-label': 'Hapus sesi ' + (i + 1), onclick: () => { const hapus = () => { D.sesi.splice(i, 1); if (!D.sesi.length) D.sesi.push(dokSesiBaru()); ubah(); gambar(); };
+            if (s.peserta.some(p => p.nama || p.nip)) dokTanyaHapus('Sesi ' + (i + 1), 'Semua peserta di sesi ini ikut terhapus dari jadwal.', async () => hapus()); else hapus(); } }, h('i', { class: 'fas fa-trash' }))),
+        s.buka ? h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Ruang', 'Asesor', 'NIP asesi', 'Nama asesi', ''].map((x, n) => h('th', { style: ['width:44px', 'width:18%', 'width:32%', 'width:16%', '', 'width:48px'][n] || null, text: x })))),
+          h('tbody', null, s.peserta.map((p, j) => h('tr', null, h('td', { class: 'd-none d-md-table-cell', text: String(j + 1) }), h('td', { 'data-label': 'Ruang' }, sel(p, 'ruang', pilR(), 'Pilih ruang', j, 'Ruang')), h('td', { 'data-label': 'Asesor' }, sel(p, 'met', pilA, 'Pilih asesor', j, 'Asesor')),
+            h('td', { 'data-label': 'NIP asesi' }, inp(p, 'nip', { inputmode: 'numeric', 'aria-label': 'NIP asesi', maxlength: 30 }, j)), h('td', { 'data-label': 'Nama asesi' }, inp(p, 'nama', { 'aria-label': 'Nama asesi', maxlength: 120 }, j)),
+            h('td', { class: 'text-end' }, h('button', { class: 'btn btn-sm text-danger', type: 'button', 'aria-label': 'Hapus baris ' + (j + 1), onclick: () => { s.peserta.splice(j, 1); if (!s.peserta.length) s.peserta.push(dokBarisBaru()); ubah(); gambar(); } }, h('i', { class: 'fas fa-trash' }))))))) : null,
+        s.buka ? h('div', { class: 'p-2 px-3 border-top' }, h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => { s.peserta.push(dokBarisBaru()); ubah(); gambar(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah asesi')) : null));
+    });
+    hitung();
+  };
+  gambar();
+  if (!k.RUANG.some(r => r.ruang)) box.append(h('div', { class: 'dk-note w', text: 'Isi nama ruang di Data kegiatan dulu supaya bisa dipilih di sini.' }));
+  if (!pilA.length) box.append(h('div', { class: 'dk-note w', text: 'Belum ada asesor yang terdaftar untuk skema ini. Tambahkan skemanya di tab Asesor.' }));
+  box.append(kartu, wadah);
+  const plus = (jam, m) => { if (!jam) return ''; const [a, b] = jam.split(':').map(Number); const t = a * 60 + b + m; return t >= 1440 ? '' : String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  dokBawah(box, h('div', { class: 'd-flex flex-wrap gap-2 align-items-center' },
+    h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => { D.sesi.push(dokSesiBaru()); ubah(); gambar(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah sesi'),
+    h('button', { class: 'btn btn-outline-secondary', type: 'button', title: 'Tanggal, ruang, dan asesor disalin; jam digeser ke sesi berikutnya', onclick: () => {
+      const s = D.sesi[D.sesi.length - 1], dur = s.mulai && s.selesai ? (([a, b]) => a * 60 + b)(s.selesai.split(':').map(Number)) - (([a, b]) => a * 60 + b)(s.mulai.split(':').map(Number)) : 0;
+      D.sesi.push({ tanggal: s.tanggal, mulai: s.selesai, selesai: dur > 0 ? plus(s.selesai, dur) : '', no: '', tgl: s.tgl, buka: true, peserta: s.peserta.map(p => ({ ruang: p.ruang, met: p.met, nip: '', nama: '' })) }); ubah(); gambar(); } }, h('i', { class: 'fas fa-copy me-1' }), 'Salin sesi terakhir'),
+    h('span', { class: 'dk-note mb-0' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Peserta di sini tidak masuk ke tab Asesi.')), 'Lanjut ke dokumen', 3);
+}
+
+// --- isi dokumen
+function dokData() {
+  const k = D.keg, I = D.init, P = id => pejabat(id) || { NAMA: '', JABATAN: '', MET: '' };
+  const sesi = D.sesi.map((s, i) => Object.assign({ i }, s)).filter(s => s.peserta.some(p => p.nama || p.nip || p.met));
+  const tglUji = [...new Set(sesi.map(s => s.tanggal).filter(Boolean))].sort();
+  const lok = n => I.lokasi.find(l => l['NAMA LOKASI'] === n) || { 'NAMA LOKASI': n || '', 'ALAMAT LENGKAP': '', 'ALAMAT SINGKAT': '' };
+  const th = t => (t || tglUji[0] || k['TANGGAL VERIFIKASI'] || today()).slice(0, 4);
+  const nomor = (pre, no, t) => `${pre}${String(no || '').trim() || '         '}/${th(t)}`;
+  const tgl = t => tglPanjang(t) || `                          ${th('')}`;   // dikosongkan untuk ditulis tangan
+  const v = { SKEMA_SURAT: k['SKEMA DI SURAT'], SKEMA: k['SKEMA DI SURAT'], SKEMA_SINGKAT: k['SKEMA SINGKAT'], SKEMA_TANPA_KATA: String(k['SKEMA DI SURAT'] || '').replace(/^Skema\s+(Sertifikasi\s+)?/i, ''),
+    BATCH: k.BATCH, TUK: k['NAMA TUK'], METODE: k['METODE ASESMEN'], WAKTU: k['WAKTU MULAI'], PERLENGKAPAN: k.PERLENGKAPAN,
+    ANGGARAN: String(k['BEBAN ANGGARAN'] || '').replace(/\.\s*$/, ''), HARI_TANGGAL: tglGabung(tglUji), TGL_VERIFIKASI: hariTgl(k['TANGGAL VERIFIKASI']) || '                                        ', TGL_VERIFIKASI_TANPA_HARI: tgl(k['TANGGAL VERIFIKASI']),
+    NAMA_KETUA: P(k.KETUA).NAMA, JABATAN_KETUA: P(k.KETUA).JABATAN || 'Ketua', NAMA_VERIFIKATOR: P(k.VERIFIKATOR).NAMA, MET_VERIFIKATOR: P(k.VERIFIKATOR).MET, NAMA_KEPALA_TUK: P(k['KEPALA TUK']).NAMA,
+    NAMA_PENYETUJU1: P(k['PENYETUJU 1']).NAMA, JABATAN_PENYETUJU1: P(k['PENYETUJU 1']).JABATAN, NAMA_PENYETUJU2: P(k['PENYETUJU 2']).NAMA, JABATAN_PENYETUJU2: P(k['PENYETUJU 2']).JABATAN };
+  DOK_DAFTAR.forEach(d => { const x = k.DOKUMEN[d.n] || {}; v['TGL_' + d.n] = tgl(x.tgl); if (d.pre) v['NO_' + d.n] = nomor(d.pre, x.no, x.tgl); });
+  // ruang dikelompokkan per lokasi, urutannya mengikuti Data kegiatan
+  const ruang = k.RUANG.filter(r => r.ruang), nmLok = [...new Set(ruang.map(r => r.lokasi).filter(Boolean))];
+  const gabungLok = f => { const g = []; nmLok.forEach(n => { const a = lok(n)[f]; const x = g.find(y => y.a === a); if (x) x.n.push(n); else g.push({ a, n: [n] }); });
+    const nm = x => x.n.length < 2 ? x.n.join('') : x.n.slice(0, -1).join(', ') + ' dan ' + x.n[x.n.length - 1];
+    return { l: g.map((x, i) => i < g.length - 1 ? `${nm(x)}, ${x.a}` : nm(x)).join('; '), a: g.length ? g[g.length - 1].a : '' }; };
+  const S1 = gabungLok('ALAMAT SINGKAT'), L1 = gabungLok('ALAMAT LENGKAP');
+  Object.assign(v, { LOKASI: S1.l, ALAMAT_PENDEK: S1.a, ALAMAT_SINGKAT: S1.a, JML_RUANG: String(ruang.length), DAFTAR_RUANG: ruang.map(r => r.ruang) });
+  v.RUANG = nmLok.concat(ruang.some(r => !r.lokasi) ? [''] : []).flatMap(n => ruang.filter(r => (r.lokasi || '') === n)).map((r, i) => {
+    const l = lok(r.lokasi), t = tglGabung(sesi.filter(s => s.peserta.some(p => p.ruang === r.ruang)).map(s => s.tanggal));
+    return { NO: String(i + 1), RUANG: r.ruang, NAMA_RUANG: /^(r\.|ruang\b|tuk\b)/i.test(r.ruang) ? r.ruang : 'Ruang ' + r.ruang, TANGGAL: t, LOKASI: l['NAMA LOKASI'], ALAMAT_LENGKAP: l['ALAMAT LENGKAP'],
+      ALAMAT_BARIS: [l['NAMA LOKASI']].concat(l['ALAMAT LENGKAP'].split(/,\s*/)).filter(Boolean).map((x, j, a) => x + (j < a.length - 1 ? ',' : '')),
+      G_TANGGAL: r.lokasi + '|' + t, G_TUK: r.lokasi, G_LOKASI: r.lokasi, G_SKEMA: '1' };
+  });
+  v.SESI = sesi.map(s => ({ NO_SURAT: nomor('MUG.LSP/ST.', s.no, s.tgl || s.tanggal), TGL_SURAT: tgl(s.tgl),
+    PESERTA: s.peserta.filter(p => p.nama || p.nip || p.met).map((p, j) => ({ NO: String(j + 1), MET: p.met, ASESOR: ((I.asesor[p.met] || {}).n || '').toUpperCase(), NIP: p.nip, ASESI: p.nama.toUpperCase(), RUANG: p.ruang.toUpperCase(),
+      TANGGAL: hariTgl(s.tanggal), JAM_MULAI: s.mulai, JAM_SELESAI: s.selesai, G_SESI: '1' })) }));
+  const tugas = new Map(), urutR = r => { const i = v.RUANG.findIndex(x => x.RUANG === r); return String(i < 0 ? 999 : i).padStart(3, '0'); };
+  sesi.forEach(s => s.peserta.forEach(p => { if (p.met) tugas.set([s.tanggal, urutR(p.ruang), p.met].join('|'), { s, p }); }));
+  v.PENUGASAN = [...tugas.keys()].sort().map((key, i) => { const { s, p } = tugas.get(key); return { NO: String(i + 1), RUANG: p.ruang, MET: p.met, ASESOR: ((I.asesor[p.met] || {}).n || '').toUpperCase(), TANGGAL: hariTgl(s.tanggal), G_TANGGAL: s.tanggal, G_TUK: '1', G_SKEMA: '1' }; });
+  // daftar periksa skema ini; tidak pernah memakai daftar skema lain
+  const m04 = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN) || {}, belum = k.PENGALAMAN === 'BELUM BERPENGALAMAN';
+  Object.assign(v, { JUDUL_METODE: m04.JUDUL || '', KET_METODE: m04.KETERANGAN || '', VERIF_ATAS: belum ? '1' : '', JABATAN_04: belum ? 'Asesor' : 'Verifikator' });   // blok tanda tangan mengikuti contoh LSP
+  const daftar = dokBarisPeriksa(k['KODE SKEMA LSP'], k.PENGALAMAN);
+  ['PRASARANA', 'SARANA', 'BAHAN'].forEach(b => { v[b] = daftar.filter(x => x.BAGIAN.toUpperCase() === b).map((x, i) => { const br = x.SPESIFIKASI.split('\n').map(y => y.trim()).filter(Boolean);
+    return { NO: String(i + 1), NAMA: x.NAMA, SPEK: b === 'PRASARANA' && br.length > 1 ? '' : br.join('; '), SPEK_POIN: b === 'PRASARANA' && br.length > 1 ? br : [], JUMLAH: x.JUMLAH }; }); });
+  return { v, L1 };
+}
+const NS_W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+/** Mengisi satu document.xml. ttd: { KETUA: {rid, cx, cy}, … } hanya untuk penanda tangan yang gambarnya dipakai. */
+function dokIsiXml(xml, data, ttd) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Template Word rusak.');
+  const cari = (sc, key) => { for (let i = sc.length - 1; i >= 0; i--) if (Object.prototype.hasOwnProperty.call(sc[i], key)) return sc[i][key]; return ''; };
+  const anak = (e, n) => [...e.childNodes].filter(c => c.nodeType === 1 && c.localName === n);
+  const w = n => doc.createElementNS(NS_W, 'w:' + n);
+  let idGambar = 900;
+  const ambil = (e, a) => { const x = e.getAttribute(a); e.removeAttribute(a); return x; };
+  function isi(e, sc) {
+    if (e.localName === 't' && e.namespaceURI === NS_W) {
+      if (e.textContent.includes('[[')) { e.textContent = e.textContent.replace(/\[\[(\w+)\]\]/g, (x, key) => { const y = cari(sc, key); return y === null || y === undefined ? '' : String(y).replace(/[\u0000-\u0008\u000B-\u001F\uFFFE\uFFFF]/g, ''); }); e.setAttribute('xml:space', 'preserve'); }
+      return;
+    }
+    if (e.hasAttribute('dok-jika') && !cari(sc, ambil(e, 'dok-jika'))) { e.remove(); return; }
+    if (e.hasAttribute('dok-baris')) {
+      const key = ambil(e, 'dok-baris'), arr = cari(sc, key) || [];
+      if (!arr.length) { const sel = e.parentNode; if (anak(sel, 'p').length > 1) { e.remove(); return; } }
+      (arr.length ? arr : ['']).forEach(x => { const c = e.cloneNode(true); e.parentNode.insertBefore(c, e); isi(c, sc.concat({ [key]: x })); });
+      e.remove(); return;
+    }
+    if (e.hasAttribute('dok-ttdkosong')) { if (ambil(e, 'dok-ttdkosong').split(',').some(x => ttd[x])) e.remove(); return; }
+    if (e.hasAttribute('dok-ttd')) {
+      const siapa = ambil(e, 'dok-ttd').split(',');
+      if (!siapa.some(x => ttd[x])) return;
+      // jarak baris "exactly" memotong gambar, jadi paragraf ini memakai jarak baris otomatis
+      const jarak = e.getElementsByTagNameNS(NS_W, 'spacing')[0];
+      if (jarak) { jarak.setAttributeNS(NS_W, 'w:line', '240'); jarak.setAttributeNS(NS_W, 'w:lineRule', 'auto'); }
+      siapa.forEach((x, i) => {
+        if (i) { const r = w('r'); r.append(w('tab')); e.append(r); }
+        if (!ttd[x]) return;
+        const { rid, cx, cy } = ttd[x], id = ++idGambar;
+        const f = new DOMParser().parseFromString(`<w:r xmlns:w="${NS_W}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Tanda tangan ${id}" descr="Tanda tangan"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="ttd.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, 'application/xml');
+        e.append(doc.importNode(f.documentElement, true));
+      });
+      return;
+    }
+    if (e.hasAttribute('dok-ulang')) {   // baris tabel berulang, dengan sel yang digabung ke bawah
+      const lalu = {};
+      cari(sc, ambil(e, 'dok-ulang')).forEach(item => {
+        const c = e.cloneNode(true); e.parentNode.insertBefore(c, e);
+        anak(c, 'tc').forEach((sel, i) => {
+          if (!sel.hasAttribute('dok-gabung')) return;
+          const g = item[ambil(sel, 'dok-gabung')], sama = lalu[i] !== undefined && lalu[i] === g; lalu[i] = g;
+          const pr = anak(sel, 'tcPr')[0]; anak(pr, 'vMerge').forEach(x => x.remove());
+          const vm = w('vMerge'); if (!sama) vm.setAttributeNS(NS_W, 'w:val', 'restart');
+          const depan = [...pr.children].filter(x => ['cnfStyle', 'tcW', 'gridSpan', 'hMerge'].includes(x.localName)).pop();
+          if (depan) depan.after(vm); else pr.prepend(vm);
+          if (sama) { const ps = anak(sel, 'p'); ps.slice(1).forEach(x => x.remove()); [...ps[0].childNodes].forEach(x => { if (x.localName !== 'pPr') x.remove(); }); ps[0].removeAttribute('dok-baris'); }
+        });
+        isi(c, sc.concat(item));
+      });
+      e.remove(); return;
+    }
+    if (e.localName === 'dokblok') {
+      cari(sc, e.getAttribute('ulang')).forEach(item => [...e.childNodes].forEach(n => { const c = n.cloneNode(true); e.parentNode.insertBefore(c, e); if (c.nodeType === 1) isi(c, sc.concat(item)); }));
+      // bagian (section) terakhir memakai sectPr milik body; tanpa ini muncul halaman kosong
+      const akhir = e.previousSibling; if (akhir && akhir.localName === 'p' && akhir.getElementsByTagNameNS(NS_W, 'sectPr').length) akhir.remove();
+      e.remove(); return;
+    }
+    [...e.childNodes].forEach(c => { if (c.nodeType === 1) isi(c, sc); });
+  }
+  isi(doc.documentElement, [data]);
+  const out = new XMLSerializer().serializeToString(doc);
+  return out.startsWith('<?xml') ? out : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + out;
+}
+const dokNamaFile = d => `${d.n} ${d.t} - ${dokJudul(D.keg)}`.replace(/[\\/:*?"<>|]+/g, '-') + '.docx';
+function dokUkuran(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => no(new Error('Gambar tanda tangan tidak terbaca.')); i.src = src; }); }
+async function dokBuat(n, gambar) {
+  const def = DOK_DAFTAR.find(x => x.n === n), k = D.keg, { v, L1 } = dokData();
+  if (n === '03') Object.assign(v, { LOKASI: L1.l, ALAMAT_LENGKAP: L1.a });
+  if (n === '07' && !v.SESI.length) throw new Error('Jadwal peserta belum diisi.');
+  if (n === '04' && !v.RUANG.length) throw new Error('Ruang belum diisi.');
+  if (n === '04' && !dokBisa04(k)) throw new Error(dokCek04(k) + '.');
+  const zip = await JSZip.loadAsync(D.tpl.dokumen[n], { base64: true });
+  if (Object.keys(zip.files).some(f => /_rels\/header.*\.rels$/.test(f))) zip.file('word/media/logo.png', D.tpl.logo, { base64: true });
+  const ttd = {};
+  if ((k.DOKUMEN[n] || {}).ttd === 'GAMBAR') {
+    let rel = await zip.file('word/_rels/document.xml.rels').async('string'), i = 0;
+    for (const kol of def.ttd) {
+      const g = gambar[k[kol]]; if (!g) continue;
+      const u = await dokUkuran(g), sk = Math.min(1296000 / u.w, 612000 / u.h);   // paling besar 3,6 x 1,7 cm
+      const nama = `ttd${++i}.png`, rid = 'rIdTtd' + i;
+      zip.file('word/media/' + nama, g.split(',')[1], { base64: true });
+      rel = rel.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${nama}"/></Relationships>`);
+      ttd[kol.replace('PENYETUJU ', 'PENYETUJU').replace(' ', '_')] = { rid, cx: Math.round(u.w * sk), cy: Math.round(u.h * sk) };
+    }
+    zip.file('word/_rels/document.xml.rels', rel);
+  }
+  zip.file('word/document.xml', dokIsiXml(await zip.file('word/document.xml').async('string'), v, ttd));
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+function dokSkrip(src, integrity) { return new Promise((ok, no) => { const s = h('script', { src, integrity, crossorigin: 'anonymous' }); s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Komponen Word gagal dimuat. Periksa koneksi lalu coba lagi.')); }; document.head.append(s); }); }
+async function dokSiap() {
+  if (!window.JSZip) await dokSkrip('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG');
+  if (!window.docx) await dokSkrip('https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js', 'sha384-XETEC39BEI+1nILZ5N2gFQcu6ii4k3avoqyi4YwQMbs29xkt01EKMqd9rFvic0Wu');
+  if (!D.tpl) D.tpl = await api('dok_template');
+}
+const dokButuhTtd = ns => ns.filter(n => (D.keg.DOKUMEN[n] || {}).ttd === 'GAMBAR');
+async function dokUnduh(ns, tombol) {
+  if (!ns.length) { toast('Centang minimal satu dokumen.', 'warning'); return; }
+  const tanpa04 = ns.length > 1 && ns.includes('04') && !dokBisa04(D.keg);   // dokumen lain tetap bisa diunduh
+  if (tanpa04) ns = ns.filter(n => n !== '04');
+  if (!(await dokSimpan())) return;
+  tombol.disabled = true; busy(true);
+  try {
+    await dokSiap();
+    const g = dokButuhTtd(ns).length ? await api('dok_ttd', { id: D.keg.ID, dokumen: ns, untuk: 'UNDUH' }) : {};
+    const hasil = [];
+    for (const n of ns) { try { hasil.push([dokNamaFile(DOK_DAFTAR.find(x => x.n === n)), await dokBuat(n, g)]); } catch (e) { throw new Error(`Dokumen ${n}: ${e.message}`); } }
+    let blob = hasil[0][1], nama = hasil[0][0];
+    if (hasil.length > 1) { const z = new JSZip(); hasil.forEach(([f, b]) => z.file(f, b)); blob = await z.generateAsync({ type: 'blob' }); nama = `Dokumen Pra Asesmen ${dokJudul(D.keg)}.zip`.replace(/[\\/:*?"<>|]+/g, '-'); }
+    const a = h('a', { href: URL.createObjectURL(blob), download: nama }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(hasil.length > 1 ? `${hasil.length} dokumen diunduh` : 'Dokumen diunduh');
+    if (tanpa04) toast('Dokumen 04 dilewati. ' + dokCek04(D.keg) + '.', 'warning');
+  } catch (e) { toast(e.message, 'danger'); } finally { tombol.disabled = false; busy(false); }
+}
+function dokLangkah3(box) {
+  const k = D.keg, catatan = h('div'), jml = h('span', { class: 'small text-muted' });
+  const kertas = h('div', { class: 'dk-kertas' }), jPrev = h('b'), nav = h('span', { class: 'ms-auto d-flex align-items-center gap-2 small' });
+  const semuaBox = h('input', { type: 'checkbox', class: 'form-check-input', 'aria-label': 'Pilih semua dokumen', onchange: e => { D.pilih = e.target.checked ? DOK_DAFTAR.map(x => x.n) : []; tb.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = e.target.checked; }); hitung(); } });
+  const hitung = () => {
+    jml.textContent = `${D.pilih.length} dokumen dipilih`; semuaBox.checked = D.pilih.length === DOK_DAFTAR.length;
+    catatan.textContent = '';
+    const cek = dokCek(), kosong = DOK_DAFTAR.filter(d => d.pre && !(k.DOKUMEN[d.n].no || '').trim()).map(d => d.n);
+    const sKosong = D.sesi.map((s, i) => s.no.trim() ? 0 : i + 1).filter(Boolean);
+    const tKosong = DOK_DAFTAR.filter(d => d.pre && !k.DOKUMEN[d.n].tgl).map(d => d.n);
+    const isi = [], c04 = dokCek04(k); if (c04) isi.push(c04);
+    if (kosong.length || sKosong.length) isi.push('Nomor belum diisi: ' + [kosong.length ? 'surat ' + kosong.join(', ') : '', sKosong.length ? 'surat tugas sesi ' + sKosong.join(', ') : ''].filter(Boolean).join(' dan '));
+    if (tKosong.length) isi.push('Tanggal surat belum diisi: ' + tKosong.join(', '));
+    DOK_DAFTAR.filter(d => k.DOKUMEN[d.n].ttd === 'GAMBAR').forEach(d => d.ttd.forEach(c => { const p = pejabat(k[c]); if (p && !p.ada_ttd) { const t = `Gambar tanda tangan ${p.NAMA} belum diunggah`; if (!isi.includes(t)) isi.push(t); } }));
+    cek.forEach(x => isi.push(x.t));
+    if (isi.length) catatan.append(h('div', { class: 'dk-note w mt-3' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Perlu dicek. Dokumen tetap bisa diunduh, dan isian yang kosong dibiarkan kosong.', h('ul', null, isi.slice(0, 8).map(t => h('li', { text: t }))), isi.length > 8 ? h('div', { class: 'mt-1', text: `dan ${isi.length - 8} hal lain` }) : null));
+  };
+  let giliran = 0;
+  const pratinjau = async () => {
+    const no = ++giliran, d = DOK_DAFTAR.find(x => x.n === D.dok);
+    tb.querySelectorAll('tr').forEach(r => r.classList.toggle('on', r.dataset.n === D.dok));
+    jPrev.textContent = 'Pratinjau ' + d.n; nav.textContent = '';
+    kertas.textContent = ''; kertas.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Menyiapkan pratinjau…'));
+    try {
+      if (D.kotor && !(await dokSimpan())) throw new Error('Simpan kegiatan dulu untuk melihat pratinjau.');
+      await dokSiap();
+      if (dokButuhTtd([d.n]).length && !D.ttd[d.n]) D.ttd[d.n] = await api('dok_ttd', { id: k.ID, dokumen: [d.n], untuk: 'PRATINJAU' });
+      const blob = await dokBuat(d.n, D.ttd[d.n] || {});
+      if (no !== giliran || !kertas.isConnected) return;
+      const isi = h('div'); await window.docx.renderAsync(blob, isi, isi, { inWrapper: true, breakPages: true, useBase64URL: true, ignoreLastRenderedPageBreak: true });
+      if (no !== giliran) return;
+      kertas.textContent = ''; kertas.append(isi);
+      // docx-preview menggambar garis "tidak ada" setebal 0,25pt, jadi garis itu dihapus dari pratinjau
+      isi.querySelectorAll('td').forEach(x => ['Top', 'Left', 'Bottom', 'Right'].forEach(a => { if (x.style[`border${a}Width`] === '0.25pt') x.style[`border${a}Style`] = 'none'; }));
+      // docx-preview menghitung posisi logo dari kop, padahal di Word dihitung dari batas margin halaman
+      isi.querySelectorAll('section.docx > header img').forEach(g => {
+        const b = g.parentElement, hal = g.closest('section.docx'), geser = parseFloat(b.style.top);
+        if (!(geser < 0)) return;
+        const kop = hal.querySelector('header'), z = hal.getBoundingClientRect().width / hal.offsetWidth || 1;
+        const kini = (b.getBoundingClientRect().top - hal.getBoundingClientRect().top) / z;
+        const mau = parseFloat(getComputedStyle(hal).paddingTop) + geser * 96 / 72;
+        if (kop) b.style.top = (geser * 96 / 72 + mau - kini) + 'px';
+      });
+      const hal = [...isi.querySelectorAll('section.docx')]; let i = 0;
+      if (hal.length > 1) {
+        const tx = h('span', { text: `1 dari ${hal.length}` });
+        const ke = x => { i = Math.max(0, Math.min(hal.length - 1, x)); kertas.scrollTop += hal[i].getBoundingClientRect().top - kertas.getBoundingClientRect().top - 8; tx.textContent = `${i + 1} dari ${hal.length}`; };
+        nav.append(h('button', { class: 'btn btn-sm btn-light border', type: 'button', 'aria-label': 'Halaman sebelumnya', onclick: () => ke(i - 1) }, h('i', { class: 'fas fa-chevron-left' })), tx, h('button', { class: 'btn btn-sm btn-light border', type: 'button', 'aria-label': 'Halaman berikutnya', onclick: () => ke(i + 1) }, h('i', { class: 'fas fa-chevron-right' })));
+      }
+    } catch (e) { if (no === giliran) { kertas.textContent = ''; kertas.append(h('div', { class: 'p-4 text-danger', text: e.message })); } }
+  };
+  const tb = h('tbody', null, DOK_DAFTAR.map(d => {
+    const x = k.DOKUMEN[d.n], lihat = () => { hitung(); if (D.dok === d.n || d.n === '01') pratinjau(); };
+    const diJadwal = D.sesi.filter(s => s.no.trim()).length;
+    return h('tr', { 'data-n': d.n, onclick: e => { if (e.target.closest('input,select,button')) return; D.dok = d.n; pratinjau(); } },
+      h('td', null, h('input', { type: 'checkbox', class: 'form-check-input', checked: D.pilih.includes(d.n), 'aria-label': 'Pilih dokumen ' + d.n, onchange: e => { D.pilih = DOK_DAFTAR.map(y => y.n).filter(n => n === d.n ? e.target.checked : D.pilih.includes(n)); hitung(); } })),
+      h('td', null, h('span', { class: 'fw-semibold', text: `${d.n} ${d.t}` }), d.ket ? h('div', { class: 'small text-muted', text: typeof d.ket === 'function' ? d.ket() : d.ket }) : null),
+      h('td', { 'data-label': 'Nomor surat' }, d.pre ? h('div', { class: 'dk-no small' }, d.pre, h('input', { class: 'form-control form-control-sm', value: x.no, maxlength: 30, 'aria-label': 'Nomor surat ' + d.n, oninput: e => { x.no = e.target.value; dokKotor(); }, onchange: lihat }), '/' + (x.tgl || (D.sesi.map(s => s.tanggal).filter(Boolean).sort()[0]) || today()).slice(0, 4))
+        : h('span', { class: 'small text-muted', text: d.n === '07' ? `Diisi di jadwal (${diJadwal} dari ${D.sesi.length})` : 'Tanpa nomor' })),
+      h('td', { 'data-label': 'Tanggal surat' }, d.pre ? h('input', { type: 'date', class: 'form-control form-control-sm', value: x.tgl, 'aria-label': 'Tanggal surat ' + d.n, oninput: e => { x.tgl = e.target.value; dokKotor(); }, onchange: lihat })
+        : h('span', { class: 'small text-muted', text: d.n === '07' ? 'Per sesi' : 'Tanggal verifikasi' })),
+      h('td', { 'data-label': 'Tanda tangan' }, h('select', { class: 'form-select form-select-sm', style: 'min-width:100px', 'aria-label': 'Tanda tangan dokumen ' + d.n, onchange: e => { x.ttd = e.target.value; dokKotor(); D.dok = d.n; hitung(); pratinjau(); } },
+        h('option', { value: '', text: 'Kosong' }), h('option', { value: 'GAMBAR', text: 'Gambar', selected: x.ttd === 'GAMBAR' }))),
+      h('td', null, h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', title: 'Unduh Word', 'aria-label': 'Unduh dokumen ' + d.n, onclick: e => dokUnduh([d.n], e.currentTarget) }, h('i', { class: 'fas fa-download' }))));
+  }));
+  box.append(h('div', { class: 'dk-dok' }, h('div', { class: 'min-w-0' },
+    h('div', { class: 'dk-card p-0 mb-0', style: 'overflow-x:auto' }, h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, h('th', null, semuaBox), ['Dokumen', 'Nomor surat', 'Tanggal surat', 'Tanda tangan', ''].map(x => h('th', { text: x })))), tb)),
+    catatan,
+    h('div', { class: 'dk-note mt-2' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Centang di 04 dan hasil di 05 sengaja kosong. Sebaiknya verifikator tanda tangan setelah memeriksa.'),
+    h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mt-3' }, jml, h('button', { class: 'btn btn-light border ms-auto', type: 'button', onclick: () => dokSimpan(true) }, 'Simpan'),
+      h('button', { class: 'btn btn-gold', type: 'button', onclick: e => dokUnduh(D.pilih, e.currentTarget) }, h('i', { class: 'fas fa-file-zipper me-1' }), 'Unduh yang dipilih'))),
+    h('div', { class: 'dk-prev' }, h('div', { class: 'd-flex align-items-center mb-2' }, jPrev, nav), kertas)));
+  hitung(); pratinjau();
+}
+
+// --- pejabat & tanda tangan
+function dokPejabat(box) {
+  const list = D.init.pejabat;
+  const form = h('div', { class: 'col-xl-5' });
+  const buka = p => { form.textContent = ''; form.append(dokFormPejabat(p, () => { form.textContent = ''; })); if (window.innerWidth < 1200) form.scrollIntoView({ behavior: 'smooth' }); };
+  box.append(h('div', { class: 'row g-3' }, h('div', { class: 'col-xl-7' }, h('div', { class: 'dk-card p-0 overflow-hidden' },
+    h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Pejabat penanda tangan' }),
+      isSuper() ? h('button', { class: 'btn btn-sm btn-gold ms-auto', type: 'button', onclick: () => buka(null) }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah pejabat') : null),
+    h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['Nama dan jabatan', 'Peran', 'Dipakai di dokumen', 'Tanda tangan', ''].map(x => h('th', { text: x })))),
+      h('tbody', null, list.length ? list.map(p => h('tr', null, h('td', { 'data-label': 'Nama' }, h('span', { class: 'fw-semibold', text: p.NAMA }), h('div', { class: 'small text-muted', text: p.JABATAN })),
+        h('td', { 'data-label': 'Peran', text: p.PERAN.map(x => DOK_PERAN[x] || x).join(', ') }), h('td', { 'data-label': 'Dipakai di dokumen', text: [...new Set(p.PERAN.flatMap(x => DOK_PERAN_DOK[x] || []))].sort().join(', ') }),
+        h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p.ada_ttd ? 'success' : 'secondary'), text: p.ada_ttd ? 'Ada' : 'Belum ada' })),
+        h('td', { class: 'text-end' }, isSuper() ? h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => buka(p) }, 'Ubah') : null))) : h('tr', null, h('td', { colspan: 5, class: 'text-center text-muted py-4', text: 'Belum ada pejabat.' })))))), form),
+    h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-lock me-2' }), 'Gambar tanda tangan disimpan di spreadsheet, tidak di GitHub. Hanya Superadmin yang bisa menggantinya. Setiap pemakaian tercatat di Riwayat Perubahan.'));
+}
+// Memperkecil hasil scan dan menghapus latar putih (hasil: PNG transparan).
+async function dokOlahTtd(file) {
+  if (!/^image\/(png|jpeg)$/.test(file.type)) throw new Error('Pakai file PNG atau JPG.');
+  if (file.size > 15e6) throw new Error('File terlalu besar (maksimal 15 MB).');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gambar tidak terbaca.')); i.src = url; });
+    const sk = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), c = h('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * sk)); c.height = Math.max(1, Math.round(img.naturalHeight * sk));
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height;
+    // terang latar kertas = nilai yang paling banyak muncul di bagian terang
+    const his = new Array(256).fill(0); let buram = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { buram++; his[Math.round(a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11)]++; }
+    if (buram > W * H * .5) {
+      let latar = 255, mx = 0; for (let i = 120; i < 256; i++) if (his[i] > mx) { mx = his[i]; latar = i; }
+      const atas = latar - 18, bawah = Math.max(20, latar - 80);
+      for (let i = 0; i < a.length; i += 4) { const t = a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11; const al = t >= atas ? 0 : t <= bawah ? 1 : (atas - t) / (atas - bawah); a[i + 3] = Math.round(a[i + 3] * al); }
+    }
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (a[(y * W + xx) * 4 + 3] > 60) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) throw new Error('Tanda tangan tidak ditemukan di gambar. Coba scan yang lebih jelas.');
+    x.putImageData(d, 0, 0);
+    const w0 = x1 - x0 + 1, h0 = y1 - y0 + 1;
+    for (let lebar = Math.min(520, w0); lebar > 60; lebar = Math.round(lebar * .8)) {
+      const o = h('canvas'); o.width = lebar; o.height = Math.max(1, Math.round(h0 * lebar / w0));
+      const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(c, x0, y0, w0, h0, 0, 0, o.width, o.height);
+      const u = o.toDataURL('image/png'); if (u.length <= 47000) return u;
+    }
+    throw new Error('Gambar terlalu rumit. Potong dulu bagian tanda tangannya.');
+  } finally { URL.revokeObjectURL(url); }
+}
+function dokFormPejabat(p, tutup) {
+  const o = { NAMA: p ? p.NAMA : '', JABATAN: p ? p.JABATAN : '', MET: p ? p.MET : '' }, peran = new Set(p ? p.PERAN : []);
+  let gambar;   // undefined = tidak diubah
+  const inp = (key, attrs) => h('input', Object.assign({ class: 'form-control', value: o[key], oninput: e => { o[key] = e.target.value; } }, attrs));
+  const lihat = h('div', { class: 'mb-2', style: 'min-height:60px' });
+  const tampil = u => { lihat.textContent = ''; lihat.append(u ? h('img', { src: u, alt: 'Pratinjau tanda tangan' }) : h('span', { class: 'text-muted small', text: 'Belum ada gambar' })); };
+  tampil('');
+  if (p && p.ada_ttd) { lihat.textContent = 'Memuat…'; api('dok_pejabat_gambar', { id: p.ID }).then(r => { if (gambar === undefined) tampil(r.gambar); }).catch(e => toast(e.message, 'danger')); }
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', class: 'd-none', 'aria-label': 'Pilih gambar tanda tangan', onchange: async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { gambar = await dokOlahTtd(f); tampil(gambar); } catch (e) { toast(e.message, 'danger'); } } });
+  const simpan = h('button', { class: 'btn btn-navy', type: 'button', onclick: async () => {
+    if (!o.NAMA.trim()) { toast('Nama wajib diisi', 'warning'); return; }
+    if (!peran.size) { toast('Pilih minimal satu peran', 'warning'); return; }
+    simpan.disabled = true;
+    try { const b = { id: p ? p.ID : '', nama: o.NAMA, jabatan: o.JABATAN, met: o.MET, peran: [...peran] }; if (gambar !== undefined) b.gambar = gambar; D.init.pejabat = await api('dok_pejabat_simpan', b); D.ttd = {}; toast('Pejabat disimpan'); viewDok(); }
+    catch (e) { toast(e.message, 'danger'); simpan.disabled = false; } } }, 'Simpan');
+  return h('div', { class: 'dk-card' }, h('h6', { text: p ? 'Ubah pejabat' : 'Tambah pejabat' }), h('div', { class: 'row g-3' },
+    dokField('Nama', inp('NAMA', { maxlength: 120 })), dokField('Jabatan di surat', inp('JABATAN', { maxlength: 120, placeholder: 'mis. Ketua' })), dokField('No. MET (untuk verifikator)', inp('MET', { maxlength: 40 })),
+    h('div', { class: 'col-12' }, h('div', { class: 'form-label', text: 'Peran (boleh lebih dari satu)' }), Object.keys(DOK_PERAN).map(x => h('label', { class: 'd-flex align-items-center gap-2 mb-1' }, h('input', { type: 'checkbox', class: 'form-check-input m-0', checked: peran.has(x), onchange: e => { if (e.target.checked) peran.add(x); else peran.delete(x); } }), DOK_PERAN[x]))),
+    h('div', { class: 'col-12' }, h('div', { class: 'form-label', text: 'Gambar tanda tangan' }), h('div', { class: 'dk-drop' }, lihat, h('div', { class: 'small text-muted mb-2', text: 'PNG atau JPG hasil scan. Latar putih dihapus otomatis.' }), file,
+      h('button', { class: 'btn btn-sm btn-outline-secondary me-1', type: 'button', onclick: () => file.click() }, h('i', { class: 'fas fa-upload me-1' }), 'Pilih gambar'), h('button', { class: 'btn btn-sm btn-outline-danger', type: 'button', onclick: () => { gambar = ''; tampil(''); } }, 'Hapus gambar')))),
+    h('div', { class: 'd-flex gap-2 mt-3' }, p ? h('button', { class: 'btn btn-outline-danger me-auto', type: 'button', onclick: () => dokTanyaHapus(p.NAMA, 'Pejabat dan gambar tanda tangannya dihapus.', async () => { D.init.pejabat = await api('dok_pejabat_hapus', { id: p.ID }); toast('Pejabat dihapus'); viewDok(); }) }, 'Hapus') : null,
+      h('button', { class: 'btn btn-light border ms-auto', type: 'button', onclick: tutup }, 'Batal'), simpan));
+}
+// --- daftar periksa (dokumen 04)
+function dokBukaDaftar(kode, alami) {
+  if (D.daftar && D.daftar.kotor && !(D.daftar.kode === kode && D.daftar.alami === alami)) { toast(`Simpan atau batalkan dulu perubahan daftar ${dokNamaSkema(D.daftar.kode)}.`, 'warning'); D.tab = 'per'; viewDok(); return; }
+  if (!D.daftar || D.daftar.kode !== kode || D.daftar.alami !== alami) {
+    const m = dokMetode(kode, alami), a = DOK_ALAMI_AWAL[alami];
+    D.daftar = { kode, alami, versi: m ? m.VERSI : '', metode: m ? m['METODE ASESMEN'] : a.metode, judul: m ? m.JUDUL : a.judul, keterangan: m ? m.KETERANGAN : a.ket, siap: !!m && m.STATUS === 'SIAP', ada: !!m, kotor: false, baris: dokSalinBaris(kode, alami) };
+  }
+  D.tab = 'per'; viewDok(); window.scrollTo(0, 0);
+}
+const dokSalinBaris = (kode, alami) => dokBarisPeriksa(kode, alami).map(x => ({ BAGIAN: x.BAGIAN, NAMA: x.NAMA, SPESIFIKASI: x.SPESIFIKASI, JUMLAH: x.JUMLAH }));
+function dokPeriksa(box) {
+  if (D.daftar) { dokPeriksaEditor(box); return; }
+  const skema = D.init.skema.filter(s => String(s['STATUS SKEMA']).toUpperCase() === 'AKTIF' || D.init.metode.some(m => m['KODE SKEMA LSP'] === s['KODE SKEMA LSP']));
+  const siap = D.init.metode.filter(m => m.STATUS === 'SIAP').length;
+  const sel = (s, a) => {
+    const kode = s['KODE SKEMA LSP'], m = dokMetode(kode, a), [warna, t] = !m ? ['light border text-muted', 'Belum ada'] : m.STATUS === 'SIAP' ? ['success', 'Siap'] : ['warning', 'Belum dicek'];
+    return h('td', { 'data-label': DOK_ALAMI[a] }, h('div', { class: 'd-flex align-items-center gap-2' }, h('span', { class: 'badge text-bg-' + warna, text: t }), h('span', { class: 'small text-muted me-auto', text: m ? m['METODE ASESMEN'] : '' }),
+      h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', 'aria-label': `${m ? 'Buka' : 'Buat'} daftar ${dokNamaSkema(kode)} ${DOK_ALAMI[a].toLowerCase()}`, onclick: () => dokBukaDaftar(kode, a) }, m ? 'Buka' : 'Buat')));
+  };
+  box.append(h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-circle-info me-2' }), `Isi dokumen 04 untuk tiap skema. ${siap} daftar sudah siap dipakai. Daftar baru bisa disalin dari skema lain, lalu diubah seperlunya.`),
+    h('div', { class: 'dk-card p-0 overflow-hidden' }, h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['Skema', 'Berpengalaman', 'Belum berpengalaman'].map((x, i) => h('th', { style: i ? 'width:33%' : null, text: x })))),
+      h('tbody', null, skema.map(s => h('tr', null, h('td', { class: 'fw-semibold', text: judulNama(s['NAMA SKEMA SINGKAT']) }), Object.keys(DOK_ALAMI).map(a => sel(s, a))))))));
+}
+function dokPeriksaEditor(box) {
+  const o = D.daftar, st = h('span', { class: 'ms-auto small text-muted' }), isi = h('div');
+  const status = () => { st.textContent = o.kotor ? 'Belum disimpan' : o.ada ? '' : 'Daftar baru'; };
+  const ubah = () => { o.kotor = true; setKotor(true); status(); };
+  const tutup = () => { D.daftar = null; setKotor(dokAdaKotor()); viewDok(); };
+  const inp = (x, key, attrs) => h('input', Object.assign({ class: 'form-control', value: x[key] || '', oninput: e => { x[key] = e.target.value; ubah(); } }, attrs));
+  const gambar = () => {
+    isi.textContent = '';
+    Object.entries(DOK_BAGIAN).forEach(([b, nm]) => {
+      const rows = o.baris.filter(x => x.BAGIAN === b);
+      const geser = (x, n) => { const lain = rows[rows.indexOf(x) + n]; const i = o.baris.indexOf(x), j = o.baris.indexOf(lain); o.baris[i] = lain; o.baris[j] = x; ubah(); gambar(); };
+      const tombol = (ikon, label, mati, onclick, cls) => h('button', { class: 'btn btn-sm px-2 ' + (cls || ''), type: 'button', 'aria-label': label, disabled: mati, onclick }, h('i', { class: 'fas ' + ikon }));
+      isi.append(h('div', { class: 'dk-card' }, h('div', { class: 'd-flex align-items-center mb-2' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: `${nm} (${rows.length})` }),
+          h('button', { class: 'btn btn-sm btn-outline-secondary ms-auto', type: 'button', onclick: () => { o.baris.push({ BAGIAN: b, NAMA: '', SPESIFIKASI: '', JUMLAH: '' }); ubah(); gambar(); const n = isi.querySelectorAll(`[data-b="${b}"]`); n[n.length - 1].focus(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah ' + nm.toLowerCase())),
+        rows.length ? h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Nama', 'Spesifikasi'].concat(b === 'PRASARANA' ? [] : ['Jumlah'], ['']).map((x, i) => h('th', { style: { No: 'width:44px', Nama: 'width:27%', Jumlah: 'width:18%', '': 'width:118px' }[x] || null, text: x })))),
+          h('tbody', null, rows.map((x, i) => h('tr', null, h('td', { class: 'd-none d-md-table-cell', text: String(i + 1) }), h('td', { 'data-label': 'Nama' }, inp(x, 'NAMA', { class: 'form-control form-control-sm', maxlength: 120, 'data-b': b, 'aria-label': `Nama ${nm.toLowerCase()} ${i + 1}` })),
+            h('td', { 'data-label': 'Spesifikasi' }, h('textarea', { class: 'form-control form-control-sm', rows: String(Math.min(5, Math.max(1, x.SPESIFIKASI.split('\n').length))), maxlength: 600, 'aria-label': `Spesifikasi ${nm.toLowerCase()} ${i + 1}`, oninput: e => { x.SPESIFIKASI = e.target.value; ubah(); } }, x.SPESIFIKASI)),
+            b === 'PRASARANA' ? null : h('td', { 'data-label': 'Jumlah' }, inp(x, 'JUMLAH', { class: 'form-control form-control-sm', maxlength: 60, 'aria-label': `Jumlah ${nm.toLowerCase()} ${i + 1}` })),
+            h('td', { class: 'text-end text-nowrap' }, tombol('fa-arrow-up', 'Naikkan baris', i === 0, () => geser(x, -1)), tombol('fa-arrow-down', 'Turunkan baris', i === rows.length - 1, () => geser(x, 1)), tombol('fa-trash', `Hapus ${nm.toLowerCase()} ${i + 1}`, false, () => { o.baris.splice(o.baris.indexOf(x), 1); ubah(); gambar(); }, 'text-danger')))))) : h('div', { class: 'small text-muted', text: 'Belum ada isi.' }),
+        b === 'PRASARANA' ? h('div', { class: 'small text-muted mt-2', text: 'Tiap baris baru di spesifikasi menjadi satu butir di dokumen.' }) : null));
+    });
+  };
+  const sumber = D.init.metode.filter(m => !(m['KODE SKEMA LSP'] === o.kode && m.PENGALAMAN === o.alami)).sort((a, b) => dokNamaSkema(a['KODE SKEMA LSP']).localeCompare(dokNamaSkema(b['KODE SKEMA LSP']), 'id'));
+  const salin = h('select', { class: 'form-select form-select-sm w-auto', style: 'max-width:100%', 'aria-label': 'Salin isi dari', onchange: () => {
+    const m = sumber[salin.value]; salin.value = ''; if (!m) return;
+    const jalan = () => {
+      o.baris = dokSalinBaris(m['KODE SKEMA LSP'], m.PENGALAMAN); o.siap = false;
+      if (m.PENGALAMAN === o.alami) { o.metode = m['METODE ASESMEN']; o.judul = m.JUDUL; o.keterangan = m.KETERANGAN; }
+      ubah(); viewDok(); toast('Isi disalin. Sesuaikan, lalu simpan.');
+    };
+    if (o.baris.length) dokTanya('Ganti isi daftar ini?', 'Ganti', 'Prasarana, sarana, dan bahan yang sekarang diganti dengan hasil salinan. Belum tersimpan sampai Anda klik Simpan.', async () => jalan()); else jalan();
+  } }, h('option', { value: '', text: 'Salin isi dari…' }), sumber.map((m, i) => h('option', { value: String(i), text: `${dokNamaSkema(m['KODE SKEMA LSP'])}, ${DOK_ALAMI[m.PENGALAMAN].toLowerCase()}` })));
+  const simpan = h('button', { class: 'btn btn-navy', type: 'button', onclick: async () => {
+    if (o.baris.some(x => !x.NAMA.trim())) { toast('Ada baris yang namanya masih kosong.', 'warning'); return; }
+    simpan.disabled = true;
+    try { Object.assign(D.init, await api('dok_periksa_simpan', { kode: o.kode, pengalaman: o.alami, versi: o.versi, metode: o.metode, judul: o.judul, keterangan: o.keterangan, siap: o.siap, baris: o.baris })); toast('Daftar periksa disimpan'); tutup(); }
+    catch (e) { toast(e.message, 'danger'); simpan.disabled = false; } } }, 'Simpan');
+  gambar(); status();
+  box.append(h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-3' },
+      h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => { if (o.kotor) dokTanya('Batalkan perubahan?', 'Buang perubahan', 'Perubahan di daftar ini belum disimpan.', async () => tutup()); else tutup(); } }, h('i', { class: 'fas fa-arrow-left me-1' }), 'Semua daftar'),
+      h('b', { style: 'font-size:1.05rem', text: `${dokNamaSkema(o.kode)}, ${DOK_ALAMI[o.alami].toLowerCase()}` }), st),
+    h('div', { class: 'dk-card' }, h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-3' }, h('h6', { class: 'fw-bold mb-0 me-auto', style: 'color:var(--navy)', text: 'Metode' }), sumber.length ? salin : null), h('div', { class: 'row g-3' },
+      dokField('Metode asesmen', inp(o, 'metode', { maxlength: 120, placeholder: 'mis. Proyek Kerja' }), 'col-md-4'), dokField('Judul di halaman kedua', inp(o, 'judul', { maxlength: 200 }), 'col-md-8'), dokField('Keterangan di bawah judul', inp(o, 'keterangan', { maxlength: 300 })))),
+    isi,
+    h('div', { class: 'd-flex flex-wrap align-items-center gap-3' },
+      o.ada && isSuper() ? h('button', { class: 'btn btn-outline-danger', type: 'button', onclick: () => dokTanyaHapus(`${dokNamaSkema(o.kode)}, ${DOK_ALAMI[o.alami].toLowerCase()}`, 'Daftar periksa ini dihapus. Dokumen 04 untuk skema ini tidak bisa dibuat sampai daftarnya diisi lagi.', async () => { Object.assign(D.init, await api('dok_periksa_hapus', { kode: o.kode, pengalaman: o.alami })); toast('Daftar periksa dihapus'); tutup(); }) }, 'Hapus daftar') : null,
+      h('label', { class: 'd-flex align-items-center gap-2 ms-auto' }, h('input', { type: 'checkbox', class: 'form-check-input m-0', checked: o.siap, onchange: e => { o.siap = e.target.checked; ubah(); } }), 'Isi sudah dicek dan siap dipakai'), simpan));
+}
+// --- lokasi
+function dokLokasi(box) {
+  const form = h('div', { class: 'col-xl-5' });
+  const buka = l => {
+    const o = { nama: l ? l['NAMA LOKASI'] : '', alamat: l ? l['ALAMAT LENGKAP'] : '', singkat: l ? l['ALAMAT SINGKAT'] : '' };
+    const inp = (key, attrs) => h('input', Object.assign({ class: 'form-control', value: o[key], oninput: e => { o[key] = e.target.value; } }, attrs));
+    const simpan = h('button', { class: 'btn btn-navy', type: 'button', onclick: async () => { simpan.disabled = true; try { D.init.lokasi = await api('dok_lokasi', Object.assign({ ubah: !!l }, o)); toast('Lokasi disimpan'); viewDok(); } catch (e) { toast(e.message, 'danger'); simpan.disabled = false; } } }, 'Simpan');
+    form.textContent = '';
+    form.append(h('div', { class: 'dk-card' }, h('h6', { text: l ? 'Ubah lokasi' : 'Tambah lokasi' }), h('div', { class: 'row g-3' }, dokField('Nama lokasi', inp('nama', { maxlength: 120, disabled: !!l, placeholder: 'mis. Gedung Nawasena' })), dokField('Alamat lengkap (untuk lampiran dan daftar periksa)', inp('alamat', { maxlength: 300 })), dokField('Alamat singkat (untuk isi surat)', inp('singkat', { maxlength: 300 }))),
+      h('div', { class: 'd-flex gap-2 mt-3 justify-content-end' }, h('button', { class: 'btn btn-light border', type: 'button', onclick: () => { form.textContent = ''; } }, 'Batal'), simpan)));
+  };
+  box.append(h('div', { class: 'row g-3' }, h('div', { class: 'col-xl-7' }, h('div', { class: 'dk-card p-0 overflow-hidden' },
+    h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Lokasi ruang' }), h('button', { class: 'btn btn-sm btn-gold ms-auto', type: 'button', onclick: () => buka(null) }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah lokasi')),
+    h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['Lokasi', 'Alamat lengkap', ''].map(x => h('th', { text: x })))), h('tbody', null, D.init.lokasi.map(l => h('tr', null, h('td', { class: 'fw-semibold', text: l['NAMA LOKASI'] }), h('td', { text: l['ALAMAT LENGKAP'] }), h('td', { class: 'text-end' }, h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => buka(l) }, 'Ubah')))))))), form));
+}
+
+
 // ---------- mulai ----------
 $('mf-save').addEventListener('click', saveForm);
 $('mf-del').addEventListener('click', askDelete);
 $('md-ok').addEventListener('click', doDelete);
-$('m-form').addEventListener('hidden.bs.modal', () => setKotor(false));
+$('m-form').addEventListener('hidden.bs.modal', () => setKotor(dokAdaKotor()));
 $('btn-logout').addEventListener('click', () => logout(''));
 $('btn-pass').addEventListener('click', () => showChange(false));
 $('f-login').addEventListener('submit', doLogin);
