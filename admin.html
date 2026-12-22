@@ -75,6 +75,20 @@
   .sum-card .sc-n { font-size:1.35rem; font-weight:700; color:var(--c); line-height:1.2; }
   .w-green { --c:#198754; --b:#E8F5EE; } .w-red { --c:#DC3545; --b:#FBEAEC; } .w-yellow { --c:#C98F00; --b:#FFF6DB; }
   .w-grey { --c:#6C757D; --b:#F1F3F5; } .w-blue { --c:#0D6EFD; --b:#E7F0FF; }
+  /* grafik target vs realisasi */
+  .tg-row { display:grid; grid-template-columns:minmax(120px,220px) 1fr 175px; gap:12px; align-items:center; padding:7px 0; border-top:1px dashed #E5E7EB; }
+  .tg-row:first-of-type { border-top:0; }
+  .tg-nama { font-size:.86rem; font-weight:600; overflow-wrap:anywhere; }
+  .tg-track { position:relative; height:14px; background:#EEF2F7; border-radius:7px; }
+  .tg-fill { position:absolute; left:0; top:0; bottom:0; background:#2F6DB5; border-radius:7px; }
+  .tg-row.kurang .tg-fill { background:#8FB0D8; }
+  .tg-tick { position:absolute; top:-4px; bottom:-4px; width:3px; margin-left:-1px; background:#0F2340; border-radius:2px; }
+  .tg-ang { text-align:right; font-size:.82rem; white-space:nowrap; }
+  .tg-ang b { font-size:.9rem; }
+  .tg-ok { color:#198754; font-weight:600; } .tg-no { color:#DC3545; font-weight:600; }
+  .tg-leg { font-size:.78rem; color:#6c757d; display:flex; gap:14px; flex-wrap:wrap; }
+  .tg-leg i { display:inline-block; vertical-align:middle; margin-right:5px; }
+  @media (max-width: 575px) { .tg-row { grid-template-columns:1fr auto; } .tg-track { grid-column:1 / -1; grid-row:2; } }
   @media (max-width: 575px) { .sum-cards { grid-template-columns:1fr 1fr; gap:8px; } .sum-card .sc-n { font-size:1.15rem; } .ms-panel { width:100%; max-width:none; } }
   @media (max-width: 575px) { .conn .lbl { display:none; } .conn { padding:5px; } }
   .side { width:230px; background:#fff; border-right:1px solid #e5e7eb; min-height:calc(100vh - 56px); position:sticky; top:56px; align-self:flex-start; }
@@ -808,6 +822,7 @@ async function viewSheet(name, force) {
         h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => exportSheet(name, 'csv') }, h('i', { class: 'fas fa-file-csv me-1' }), 'CSV'),
         h('button', { class: 'btn btn-outline-secondary', type: 'button', title: 'Muat ulang', onclick: () => viewSheet(name, true) }, h('i', { class: 'fas fa-rotate' })))),
     h('div', { class: 'sum-cards', id: 'cards' }),
+    name === 'TARGET' ? h('div', { class: 'card-x p-3 mb-3', id: 'tgt-chart' }) : null,
     h('div', { class: 'card-x p-3' },
       h('div', { class: 'd-flex flex-wrap gap-2 mb-2 search-row' }, search, skemaSel, fSel, sortSel, resetBtn),
       h('div', { class: 'f-info mb-2', id: 'f-info' }),
@@ -849,6 +864,43 @@ function filtered(name, opt) {
   }).map(x => x[0]);
   return rows;
 }
+// Grafik target vs realisasi peserta per skema (mengikuti filter tahun & skema). Hanya di admin.
+function drawTargetChart(d, rows) {
+  const box = $('tgt-chart'); if (!box) return;
+  box.textContent = '';
+  const ai = S.data.ASESI;
+  if (!ai) { box.append(h('div', { class: 'text-muted small', text: 'Data asesi belum termuat.' })); return; }
+  const A = c => d.headers.indexOf(c);
+  const iT = ai.headers.indexOf('TAHUN'), iK = ai.headers.indexOf('KODE SKEMA LSP');
+  const real = {};
+  ai.rows.forEach(r => { const k = String(r.v[iT]) + '|' + String(r.v[iK]).trim(); real[k] = (real[k] || 0) + 1; });
+  const lab = (d.cols[A('KODE SKEMA LSP')] || {}).labels || {};
+  const per = {};
+  rows.forEach(r => {
+    const kode = String(r.v[A('KODE SKEMA LSP')] || '').trim();
+    const g = per[kode] = per[kode] || { nama: String(r.v[A('SKEMA')] || lab[kode] || kode), t: 0, r: 0 };
+    g.t += Number(r.v[A('TARGET PESERTA')]) || 0;
+    g.r += real[String(r.v[A('TAHUN')]) + '|' + kode] || 0;
+  });
+  const list = Object.values(per).sort((a, b) => b.r - a.r || a.nama.localeCompare(b.nama, 'id'));
+  const thn = [...new Set(rows.map(r => r.v[A('TAHUN')]))].sort().join(', ');
+  box.append(h('div', { class: 'd-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2' },
+    h('div', { class: 'fw-bold' }, 'Target vs realisasi peserta per skema', thn ? h('span', { class: 'text-muted fw-normal', text: ' · ' + thn }) : null),
+    h('div', { class: 'tg-leg' }, h('span', null, h('i', { style: 'width:14px;height:10px;background:#2F6DB5;border-radius:3px' }), 'Realisasi'),
+      h('span', null, h('i', { style: 'width:3px;height:14px;background:#0F2340' }), 'Target'))));
+  if (!list.length) { box.append(h('div', { class: 'text-muted small', text: 'Tidak ada target untuk filter ini.' })); return; }
+  const maks = Math.max(1, ...list.map(x => Math.max(x.r, x.t)));
+  list.forEach(x => {
+    const ok = x.r >= x.t;
+    box.append(h('div', { class: 'tg-row' + (ok ? '' : ' kurang') },
+      h('div', { class: 'tg-nama', text: x.nama }),
+      h('div', { class: 'tg-track', title: `Realisasi ${x.r} dari target ${x.t}` },
+        h('div', { class: 'tg-fill', style: `width:${(x.r / maks * 100).toFixed(1)}%` }),
+        x.t ? h('div', { class: 'tg-tick', style: `left:${(x.t / maks * 100).toFixed(1)}%` }) : null),
+      h('div', { class: 'tg-ang' }, h('b', { text: x.r.toLocaleString('id-ID') }), ' / ' + x.t.toLocaleString('id-ID') + ' ',
+        ok ? h('span', { class: 'tg-ok' }, h('i', { class: 'fas fa-check me-1' }), 'Tercapai') : h('span', { class: 'tg-no', text: 'Kurang ' + (x.t - x.r).toLocaleString('id-ID') }))));
+  });
+}
 // Ringkasan filter aktif di atas tabel, misal "Menampilkan 120 data · Skema: General Banking, Kepatuhan".
 function infoFilter(name, d, n) {
   const el = $('f-info'); if (!el) return;
@@ -880,6 +932,7 @@ function drawTable() {
   S.fui.forEach(m => m.refresh());
   drawCards(name);
   infoFilter(name, d, rows.length);
+  if (name === 'TARGET') drawTargetChart(d, rows);
   const tbl = $('tbl');
   tbl.textContent = '';
   const so = S.sort || defaultSort(d);
