@@ -787,7 +787,7 @@ async function doSetup(e) {
 function logout(msg) {
   setKotor(false);
   if (S.session) api('logout').catch(() => {});
-  S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report'; SESI.maks = 0;
+  S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report'; SESI.maks = 0; GEN++;
   const sw = $('sesi-warn'); if (sw) sw.remove();
   sessionStorage.removeItem('lspbm_sesi');
   showLogin(msg);
@@ -805,6 +805,7 @@ async function start() {
     $('app').classList.remove('hidden');
     renderSide();
     go(S.view);
+    setTimeout(muatLatar, 1500);
   } catch (e) {
     if (!S.session) return;
     if ($('app').classList.contains('hidden')) showLogin(e.message);
@@ -821,10 +822,10 @@ function renderSide() {
   side.append(h('div', { class: 'sec', text: 'Data' }));
   // Unit kompetensi dikelola di dalam tab Skema.
   S.sheets.filter(s => s !== 'KONTEN' && s !== 'UNIT KOMPETENSI').forEach(s => side.append(link(s, ICON[s], s === 'SKEMA' && S.sheets.includes('UNIT KOMPETENSI') ? 'Skema & Unit' : (LABEL[s] || s))));
-  side.append(h('div', { class: 'sec', text: 'Pengaturan' }));
+  if (S.user.peran !== 'VIEWER') side.append(h('div', { class: 'sec', text: 'Pengaturan' }));
   S.sheets.filter(s => s === 'KONTEN').forEach(s => side.append(link(s, ICON[s], LABEL[s] || s)));
   if (isSuper()) side.append(link('users', 'fa-users-gear', 'Akun User'));
-  side.append(link('log', 'fa-clock-rotate-left', 'Riwayat Perubahan'));
+  if (S.user.peran !== 'VIEWER') side.append(link('log', 'fa-clock-rotate-left', 'Riwayat Perubahan'));
   if (isSuper()) side.append(link('loginlog', 'fa-door-open', 'Riwayat Login'));
 }
 function go(view, skema) {
@@ -838,16 +839,41 @@ function go(view, skema) {
 }
 
 // ---------- tampilan sheet ----------
-async function loadSheet(name, force) {
-  if (!S.data[name] || force) S.data[name] = await api('list', { sheet: name });
-  return S.data[name];
+// Permintaan yang sedang berjalan per sheet dipakai bersama (klik tab saat sedang dimuat di belakang layar tidak mengulang).
+const MEMUAT = {};
+let GEN = 0;   // naik setiap data dibuang (setelah simpan / logout): hasil muat lama tidak dipakai lagi
+async function loadSheet(name, force, diam) {
+  if (S.data[name] && !force) return S.data[name];
+  if (MEMUAT[name] && !force) return MEMUAT[name];
+  const gen = GEN;
+  const p = (diam ? apiRaw : api)('list', { sheet: name })
+    .then(d => { if (GEN === gen) S.data[name] = d; return d; })
+    .finally(() => { if (MEMUAT[name] === p) delete MEMUAT[name]; });
+  MEMUAT[name] = p;
+  return p;
+}
+// Setelah login, tab lain dimuat satu per satu di belakang layar (tanpa mengubah indikator koneksi).
+async function muatLatar() {
+  const gen = GEN;
+  const urut = ['ASESI', 'ASESOR', 'SKEMA', 'UNIT KOMPETENSI', 'TIMELINE', 'TUK', 'TARGET', 'KONTEN'].filter(x => S.sheets.includes(x));
+  for (const n of urut) {
+    if (GEN !== gen || !S.session) return;
+    if (S.data[n] || MEMUAT[n]) continue;
+    try { await loadSheet(n, false, true); } catch (e) { return; }
+  }
 }
 async function viewSheet(name, force) {
   const main = $('main');
-  if (!S.data[name] || force) {
+  if (force && S.data[name]) {
+    // Muat ulang: data lama tetap tampil sampai data baru datang.
+    const b = $('btn-muat'); if (b) { b.disabled = true; b.querySelector('i').classList.add('fa-spin'); }
+    const c = $('count'); if (c) c.textContent = 'Memuat ulang…';
+    try { await loadSheet(name, true); }
+    catch (e) { toast(e.message, 'danger'); if (b) { b.disabled = false; b.querySelector('i').classList.remove('fa-spin'); } if (S.view === name) drawTable(); return; }
+  } else if (!S.data[name]) {
     main.textContent = '';
     main.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Memuat data…'));
-    try { await loadSheet(name, true); } catch (e) { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: e.message })); return; }
+    try { await loadSheet(name); } catch (e) { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: e.message })); return; }
   }
   // data pendukung untuk panel unit dan ringkasan (skema tanpa asesor, realisasi target)
   const pendukung = ({ SKEMA: ['UNIT KOMPETENSI', 'ASESOR'], TARGET: ['ASESI'] }[name] || []).filter(x => S.sheets.includes(x));
@@ -884,7 +910,7 @@ async function viewSheet(name, force) {
         name === 'ASESI' && canEdit() && d.bulk ? h('button', { class: 'btn btn-outline-primary', type: 'button', onclick: openBulk }, h('i', { class: 'fas fa-file-arrow-up me-1' }), 'Upload bulk') : null,
         h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => exportSheet(name, 'xlsx') }, h('i', { class: 'fas fa-file-excel me-1' }), 'Excel'),
         h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => exportSheet(name, 'csv') }, h('i', { class: 'fas fa-file-csv me-1' }), 'CSV'),
-        h('button', { class: 'btn btn-outline-secondary', type: 'button', title: 'Muat ulang', onclick: () => viewSheet(name, true) }, h('i', { class: 'fas fa-rotate' })))),
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', id: 'btn-muat', title: 'Muat ulang', onclick: () => viewSheet(name, true) }, h('i', { class: 'fas fa-rotate' })))),
     h('div', { class: 'sum-cards', id: 'cards' }),
     name === 'TARGET' ? h('div', { class: 'card-x p-3 mb-3', id: 'tgt-chart' }) : null,
     h('div', { class: 'card-x p-3' },
@@ -1206,7 +1232,13 @@ async function saveForm() {
   finally { $('mf-save').disabled = false; }
 }
 // Data lain yang ikut berubah (nama di dropdown, jumlah unit) dimuat ulang saat dibuka lagi.
-function dropRelated() { S.data = {}; S.report = null; }
+function dropRelated() {
+  const kini = S.data[S.view];   // tabel yang sedang dibuka tetap tampil sampai data baru datang
+  S.data = {}; S.report = null; GEN++;
+  if (kini) S.data[S.view] = kini;
+  Object.keys(MEMUAT).forEach(k => delete MEMUAT[k]);
+  setTimeout(muatLatar, 2500);   // tab lain disiapkan lagi di belakang layar
+}
 function askDelete() {
   const { name, row } = S.editing;
   const d = S.data[name];
