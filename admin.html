@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — LSP Bank Mandiri</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#003D79; --gold:#F2A900; --bg:#F4F6FA; }
+  body { font-family:'Poppins',Arial,sans-serif; background:var(--bg); font-size:14px; color:#1f2937; }
+  .hidden { display:none !important; }
+  /* login */
+  #login { min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--navy),#00264d); }
+  .login-card { background:#fff; border-radius:16px; padding:36px 32px; width:100%; max-width:400px; box-shadow:0 20px 50px rgba(0,0,0,.25); text-align:center; }
+  .login-card .logo { width:64px; height:64px; border-radius:16px; background:var(--navy); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:28px; margin-bottom:14px; }
+  .login-card form { text-align:left; margin-top:20px; }
+  .login-card .form-control { padding:10px 12px; }
+  .pw-wrap { position:relative; }
+  .pw-wrap input { padding-right:40px; }
+  .pw-wrap input::-ms-reveal { display:none; }
+  .pw-wrap input::-ms-clear { display:none; }
+  .f-sec-title { font-size:.8rem; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--navy); margin:4px 0 10px; display:flex; align-items:center; gap:8px; }
+  .f-priv { background:#FEF2F2; border:1px solid #FECACA; border-radius:12px; padding:14px 14px 16px; margin-top:18px; }
+  .f-priv .f-sec-title { color:#B91C1C; }
+  .exp-hint { font-size:.78rem; margin-top:4px; }
+  .log-tbl { font-size:.85rem; }
+  .log-tbl th { background:#f3f6fa; color:#374151; font-weight:600; white-space:nowrap; }
+  .log-tbl td { vertical-align:top; }
+  .log-tbl .sub { font-size:.76rem; color:#6b7280; }
+  .log-tbl .chg { font-size:.8rem; word-break:break-word; }
+  .log-tbl .chg .old { color:#991b1b; } .log-tbl .chg .new { color:#166534; }
+  .u-list .u-item { border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; margin-bottom:8px; background:#fff; cursor:pointer; }
+  .u-list .u-item:active { background:#f3f6fa; }
+  .unit-tbl .kode-sm { font-size:.74rem; color:#6b7280; font-family:monospace; }
+  .pw-wrap button { position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; background:none; color:#6b7280; }
+  .temp-pw { font-family:monospace; font-size:22px; letter-spacing:2px; background:#f3f4f6; border-radius:8px; padding:10px 14px; }
+  /* layout */
+  .topbar { background:var(--navy); color:#fff; height:56px; display:flex; align-items:center; padding:0 18px; position:sticky; top:0; z-index:1020; }
+  .topbar .brand { font-weight:600; letter-spacing:.2px; }
+  .topbar .brand i { color:var(--gold); }
+  .conn { display:flex; align-items:center; gap:6px; font-size:.78rem; background:rgba(255,255,255,.1); border-radius:999px; padding:3px 10px 3px 8px; white-space:nowrap; }
+  .conn .dot { width:10px; height:10px; border-radius:50%; background:#22C55E; box-shadow:0 0 0 3px rgba(34,197,94,.25); }
+  .conn.busy .dot { background:#FACC15; box-shadow:0 0 0 3px rgba(250,204,21,.3); animation:pulse 1s infinite; }
+  .conn.err .dot { background:#EF4444; box-shadow:0 0 0 3px rgba(239,68,68,.3); }
+  @keyframes pulse { 50% { opacity:.45; } }
+  .search-row .f-search { flex:1 1 220px; min-width:180px; }
+  .search-row .f-sel { width:auto; min-width:150px; max-width:260px; flex:0 1 auto; }
+  .search-row .f-reset { flex:0 0 auto; }
+  /* filter centang */
+  .ms { position:relative; }
+  .ms-btn { text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; }
+  .ms-btn .ms-l { color:#6c757d; }
+  .ms-btn .ms-v.on { color:var(--navy); font-weight:600; }
+  .ms.active .ms-btn { border-color:var(--navy); background-color:#EEF4FB; }
+  .ms-panel { position:absolute; z-index:1060; top:100%; left:0; margin-top:4px; width:300px; max-width:90vw; background:#fff; border:1px solid #dee2e6; border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.15); padding:8px; }
+  .ms-act { display:flex; gap:12px; padding:6px 4px; font-size:.82rem; }
+  .ms-act button { border:0; background:none; padding:0; color:var(--navy); font-weight:600; }
+  .ms-list { list-style:none; margin:0; padding:0; max-height:280px; overflow-y:auto; }
+  .ms-list label { display:flex; align-items:center; gap:8px; padding:6px; border-radius:6px; cursor:pointer; font-size:.88rem; margin:0; }
+  .ms-list label:hover { background:#F4F6FA; }
+  .ms-list .ms-t { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .ms-list .ms-n { color:#6c757d; font-size:.78rem; }
+  .ms-list .ms-k .ms-t { font-style:italic; }
+  .f-info { font-size:.82rem; color:#5b6475; }
+  /* ringkasan per tab */
+  .sum-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .sum-card { --c:#003D79; --b:#EAF1FA; text-align:left; background:#fff; border:1px solid #e5e7eb; border-left:4px solid var(--c); border-radius:10px; padding:9px 12px; display:flex; flex-direction:column; gap:2px; cursor:pointer; font:inherit; }
+  .sum-card.static { cursor:default; }
+  .sum-card:not(.static):hover { border-color:var(--c); }
+  .sum-card.on { background:var(--b); border-color:var(--c); }
+  .sum-card .sc-l { font-size:.78rem; color:#5b6475; line-height:1.25; }
+  .sum-card .sc-n { font-size:1.35rem; font-weight:700; color:var(--c); line-height:1.2; }
+  .w-green { --c:#198754; --b:#E8F5EE; } .w-red { --c:#DC3545; --b:#FBEAEC; } .w-yellow { --c:#C98F00; --b:#FFF6DB; }
+  .w-grey { --c:#6C757D; --b:#F1F3F5; } .w-blue { --c:#0D6EFD; --b:#E7F0FF; }
+  @media (max-width: 575px) { .sum-cards { grid-template-columns:1fr 1fr; gap:8px; } .sum-card .sc-n { font-size:1.15rem; } .ms-panel { width:100%; max-width:none; } }
+  @media (max-width: 575px) { .conn .lbl { display:none; } .conn { padding:5px; } }
+  .side { width:230px; background:#fff; border-right:1px solid #e5e7eb; min-height:calc(100vh - 56px); position:sticky; top:56px; align-self:flex-start; }
+  .side a { display:flex; align-items:center; gap:10px; padding:10px 18px; color:#374151; text-decoration:none; border-left:3px solid transparent; }
+  .side a:hover { background:#f3f4f6; }
+  .side a.active { background:#eef4fb; color:var(--navy); font-weight:600; border-left-color:var(--gold); }
+  .side .sec { font-size:11px; text-transform:uppercase; color:#9ca3af; padding:16px 18px 6px; letter-spacing:.6px; }
+  main { flex:1; min-width:0; padding:22px; }
+  .card-x { background:#fff; border:1px solid #e5e7eb; border-radius:12px; }
+  .btn-navy { background:var(--navy); color:#fff; border:0; }
+  .btn-navy:hover { background:#002a54; color:#fff; }
+  .btn-gold { background:var(--gold); color:#1f2937; border:0; font-weight:500; }
+  .btn-gold:hover { background:#d99700; }
+  table.data { font-size:13px; }
+  table.data thead th { background:#f9fafb; position:sticky; top:0; white-space:nowrap; font-weight:600; color:#374151; }
+  table.data thead th.sortable { cursor:pointer; user-select:none; }
+  table.data thead th.sortable:hover { color:var(--navy); }
+  table.data thead th .si { font-size:10px; margin-left:4px; opacity:.35; }
+  table.data thead th.on .si { opacity:1; color:var(--navy); }
+  table.data td.no, table.data th.no { width:56px; text-align:right; color:#6b7280; }
+  .login-help { font-size:13px; color:#6b7280; text-align:center; margin-top:18px; padding-top:14px; border-top:1px solid #e5e7eb; }
+  .login-help a { font-weight:600; }
+  .yr-box { display:flex; flex-wrap:wrap; gap:6px; }
+  .yr-box label { border:1px solid #d1d5db; border-radius:8px; padding:4px 10px; font-size:13px; cursor:pointer; background:#fff; }
+  .yr-box input { margin-right:5px; }
+  .unit-list { font-size:13px; }
+  .unit-list li { margin-bottom:3px; }
+  table.data tbody tr { cursor:pointer; }
+  table.data td { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .table-wrap { max-height:calc(100vh - 290px); overflow:auto; }
+  .badge-st { font-weight:500; }
+  .chip-priv { font-size:10px; background:#fee2e2; color:#b91c1c; border-radius:6px; padding:1px 6px; margin-left:6px; }
+  .chip-auto { font-size:10px; background:#e5e7eb; color:#4b5563; border-radius:6px; padding:1px 6px; margin-left:6px; }
+  .form-label { font-weight:500; font-size:13px; margin-bottom:3px; }
+  .report td, .report th { font-size:13px; padding:5px 10px; border:1px solid #e5e7eb; }
+  .report .sec td { border:0; padding-top:18px; font-weight:600; color:var(--navy); font-size:14px; }
+  .report .hd td { background:var(--navy); color:#fff; font-weight:600; text-align:center; }
+  .report .tot td { font-weight:600; background:#f9fafb; }
+  .report .note td { border:0; font-size:11px; font-style:italic; color:#6b7280; }
+  .report td.num { text-align:right; }
+  #toast-box { position:fixed; right:18px; bottom:18px; z-index:2000; }
+  .spin-over { position:fixed; inset:0; background:rgba(255,255,255,.55); z-index:1990; display:flex; align-items:center; justify-content:center; }
+  @media (max-width: 860px) { .side { display:none; } .side.open { display:block; position:fixed; top:56px; left:0; bottom:0; z-index:1030; overflow-y:auto; box-shadow:0 10px 30px rgba(0,0,0,.2); } }
+  /* skema + unit */
+  tr.sk-open > td { background:#eef4fb !important; }
+  tr.sk-detail > td { background:#fafbfd; white-space:normal; max-width:none; cursor:default; padding:12px 16px; }
+  .unit-tbl { font-size:12.5px; margin:0; background:#fff; }
+  .unit-tbl td { white-space:normal !important; max-width:none !important; }
+  .unit-tbl tbody tr { cursor:pointer; }
+  .no-asesor { background:#fff4e5; color:#9a5b00; border-radius:6px; padding:1px 7px; font-size:11px; font-weight:500; }
+  .bulk-tbl td { font-size:12.5px; vertical-align:top; white-space:normal !important; }
+  .bulk-err { color:#b91c1c; } .bulk-warn { color:#9a5b00; }
+  .sort-mobile { display:none; }
+  /* HP: tabel jadi kartu */
+  @media (max-width: 767px) {
+    main { padding:12px; }
+    .table-wrap { max-height:none; overflow:visible; }
+    table.data thead { display:none; }
+    table.data, table.data > tbody { display:block; width:100%; }
+    table.data > tbody > tr { display:block; border:1px solid #e5e7eb; border-radius:10px; margin-bottom:10px; padding:8px 12px; background:#fff; }
+    table.data > tbody > tr > td { display:flex; justify-content:space-between; gap:12px; border:0; padding:3px 0; white-space:normal; max-width:none; text-align:right; }
+    table.data > tbody > tr > td::before { content:attr(data-label); font-weight:600; color:#6b7280; text-align:left; flex:0 0 42%; }
+    table.data td.no { width:auto; }
+    .unit-btns { width:100%; }
+    .unit-btns .btn { flex:1 1 0; }
+    .topbar { padding:0 10px; }
+    .topbar .ms-auto { gap:8px !important; }
+    tr.sk-detail { padding:0 !important; border:0 !important; background:none !important; }
+    tr.sk-detail > td { display:block !important; text-align:left !important; }
+    tr.sk-detail > td::before { content:none; }
+    .unit-tbl thead { display:table-header-group; }
+    .sort-mobile { display:block; }
+    .search-row { flex-wrap:wrap; }
+    .search-row > * { flex:1 1 100% !important; min-width:0 !important; max-width:none !important; width:100% !important; }
+    .report-wrap { overflow-x:auto; }
+    .modal-footer { flex-wrap:wrap; }
+  }
+  @media print { .topbar,.side,.no-print { display:none !important; } main { padding:0; } .card-x { border:0; } }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="login-card">
+    <div class="logo"><i class="fas fa-shield-halved"></i></div>
+    <h5 class="fw-bold mb-1">Admin LSP Bank Mandiri</h5>
+    <div class="text-muted small" id="login-sub">Masuk dengan username dan password</div>
+    <div id="login-msg" class="small text-danger mt-3"></div>
+    <!-- login -->
+    <form id="f-login">
+      <div class="mb-3"><label class="form-label" for="l-user">Username</label>
+        <input class="form-control" id="l-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+      <div class="mb-3"><label class="form-label" for="l-pass">Password</label>
+        <div class="pw-wrap"><input class="form-control" id="l-pass" type="password" autocomplete="current-password" required>
+        <button type="button" class="pw-eye" tabindex="-1"><i class="fas fa-eye"></i></button></div></div>
+      <button class="btn btn-navy w-100 py-2" type="submit" id="l-btn"><i class="fas fa-right-to-bracket me-1"></i>Masuk</button>
+      <div class="login-help" id="login-help">Belum punya akun atau lupa password? <b>Hubungi admin</b>.
+        <div id="kontak-admin" class="mt-1"></div></div>
+    </form>
+    <!-- ganti password -->
+    <form id="f-change" class="hidden">
+      <div class="alert alert-warning small py-2" id="c-info">Demi keamanan, ganti password sementara kamu dulu.</div>
+      <div class="mb-3"><label class="form-label" for="c-old">Password lama / sementara</label>
+        <input class="form-control" id="c-old" type="password" autocomplete="current-password" required></div>
+      <div class="mb-3"><label class="form-label" for="c-new">Password baru</label>
+        <div class="pw-wrap"><input class="form-control" id="c-new" type="password" autocomplete="new-password" required>
+        <button type="button" class="pw-eye" tabindex="-1"><i class="fas fa-eye"></i></button></div>
+        <div class="form-text">Minimal 8 karakter, berisi huruf dan angka.</div></div>
+      <div class="mb-3"><label class="form-label" for="c-new2">Ulangi password baru</label>
+        <input class="form-control" id="c-new2" type="password" autocomplete="new-password" required></div>
+      <button class="btn btn-navy w-100 py-2" type="submit" id="c-btn">Simpan password baru</button>
+      <div class="text-center mt-3"><a href="#" class="small text-muted" id="c-cancel">Batal</a></div>
+    </form>
+    <!-- setup superadmin -->
+    <form id="f-setup" class="hidden">
+      <div class="alert alert-info small py-2">Untuk membuat superadmin pertama, atau memulihkan akses bila semua superadmin lupa password. Butuh <b>SETUP_KODE</b> dari Code.gs.</div>
+      <div class="mb-2"><label class="form-label" for="s-kode">Kode setup</label><input class="form-control" id="s-kode" type="password" required></div>
+      <div class="mb-2"><label class="form-label" for="s-user">Username</label><input class="form-control" id="s-user" autocapitalize="none" spellcheck="false" required></div>
+      <div class="mb-2"><label class="form-label" for="s-nama">Nama</label><input class="form-control" id="s-nama" required></div>
+      <div class="mb-2"><label class="form-label" for="s-email">Email (opsional)</label><input class="form-control" id="s-email" type="email"></div>
+      <div class="mb-2"><label class="form-label" for="s-pass">Password</label><input class="form-control" id="s-pass" type="password" autocomplete="new-password" required>
+        <div class="form-text">Minimal 8 karakter, berisi huruf dan angka.</div></div>
+      <div class="mb-3"><label class="form-label" for="s-pass2">Ulangi password</label><input class="form-control" id="s-pass2" type="password" autocomplete="new-password" required></div>
+      <button class="btn btn-navy w-100 py-2" type="submit" id="s-btn">Buat superadmin</button>
+      <div class="text-center mt-3"><a href="#" class="small text-muted" id="s-cancel">Kembali ke login</a></div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <button class="btn btn-sm text-white d-md-none me-2" id="btn-menu" type="button"><i class="fas fa-bars"></i></button>
+    <div class="brand text-nowrap"><i class="fas fa-database me-2"></i><span class="d-none d-sm-inline">Admin LSP Bank Mandiri</span><span class="d-sm-none">Admin LSP</span></div>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <div id="conn" class="conn ok" role="status" aria-live="polite" title="Status koneksi ke spreadsheet"><span class="dot"></span><span class="lbl">Terhubung</span></div>
+      <div class="text-end lh-sm d-none d-sm-block">
+        <div id="u-nama" class="fw-semibold small"></div>
+        <div id="u-peran" class="small" style="color:var(--gold)"></div>
+      </div>
+      <button class="btn btn-sm btn-outline-light" id="btn-pass" type="button" title="Ganti password"><i class="fas fa-key"></i></button>
+      <button class="btn btn-sm btn-outline-light" id="btn-logout" type="button"><i class="fas fa-right-from-bracket"></i><span class="d-none d-sm-inline ms-1">Keluar</span></button>
+    </div>
+  </div>
+  <div class="d-flex">
+    <nav class="side" id="side"></nav>
+    <main id="main"></main>
+  </div>
+</div>
+
+<!-- Modal form -->
+<div class="modal fade" id="m-form" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="mf-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body"><form id="mf-form" autocomplete="off"></form></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger me-auto" id="mf-del"><i class="fas fa-trash me-1"></i>Hapus</button>
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-navy" id="mf-save"><i class="fas fa-floppy-disk me-1"></i>Simpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal konfirmasi hapus -->
+<div class="modal fade" id="m-del" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Hapus data?</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="md-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger" id="md-ok">Ya, hapus</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal akun user -->
+<div class="modal fade" id="m-user" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="mu-title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body"><form id="mu-form" autocomplete="off">
+        <div class="mb-2"><label class="form-label" for="mu-user">Username</label><input class="form-control" id="mu-user" autocapitalize="none" spellcheck="false">
+          <div class="form-text">3–30 karakter: huruf kecil, angka, titik, minus, garis bawah. Tidak bisa diubah.</div></div>
+        <div class="mb-2"><label class="form-label" for="mu-nama">Nama</label><input class="form-control" id="mu-nama"></div>
+        <div class="mb-2"><label class="form-label" for="mu-email">Email (opsional)</label><input class="form-control" id="mu-email" type="email"></div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label" for="mu-peran">Peran</label><select class="form-select" id="mu-peran">
+            <option value="VIEWER">VIEWER</option><option value="EDITOR">EDITOR</option><option value="SUPERADMIN">SUPERADMIN</option></select></div>
+          <div class="col-6"><label class="form-label" for="mu-aktif">Aktif</label><select class="form-select" id="mu-aktif">
+            <option value="YA">YA</option><option value="TIDAK">TIDAK</option></select></div>
+        </div>
+        <div class="small text-muted mt-3" id="mu-help"></div>
+      </form></div>
+      <div class="modal-footer">
+        <div class="me-auto d-flex gap-2" id="mu-extra"></div>
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-navy" id="mu-save">Simpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal password sementara -->
+<div class="modal fade" id="m-temp" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Password sementara</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <p class="mb-2">Berikan ke <b id="mt-user"></b> lewat jalur pribadi. Password ini hanya ditampilkan sekali dan wajib diganti saat login pertama.</p>
+        <div class="d-flex align-items-center gap-2"><span class="temp-pw" id="mt-pw"></span>
+          <button type="button" class="btn btn-outline-secondary" id="mt-copy"><i class="fas fa-copy me-1"></i>Salin</button></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-navy" data-bs-dismiss="modal">Selesai</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-box"></div>
+<div id="spin" class="spin-over hidden"><div class="spinner-border" style="color:var(--navy)"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+// ====== UBAH BAGIAN INI ======
+const CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbxbJpLMkeYwcQvZLwnghxKu52s6kgDRZgeiPLlhCzBD-6TMF4MF4-upSIEixCMnO-nIRA/exec'      // contoh: https://script.google.com/macros/s/AKfy..../exec
+};
+// =============================
+
+const LABEL = { ASESI:'Asesi', ASESOR:'Asesor', SKEMA:'Skema', 'UNIT KOMPETENSI':'Unit Kompetensi', TUK:'TUK',
+                TIMELINE:'Kegiatan & Jadwal', TARGET:'Target', KONTEN:'Konten Web' };
+const ICON = { ASESI:'fa-user-graduate', ASESOR:'fa-user-tie', SKEMA:'fa-layer-group', 'UNIT KOMPETENSI':'fa-list-check',
+               TUK:'fa-building', TIMELINE:'fa-calendar-days', TARGET:'fa-bullseye', KONTEN:'fa-pen-to-square' };
+// Nama field di form untuk kolom kode (yang disimpan tetap kodenya, yang dipilih namanya).
+const FIELD_LABEL = { 'KODE SKEMA LSP':'SKEMA', 'MET ASESOR':'ASESOR', 'KODE TUK':'TUK',
+  'KODE SKEMA 1':'SKEMA 1', 'KODE SKEMA 2':'SKEMA 2', 'KODE SKEMA 3':'SKEMA 3', 'KODE SKEMA 4':'SKEMA 4', 'KODE SKEMA 5':'SKEMA 5' };
+// Kolom nomor yang jadi urutan bawaan (dari yang terkecil).
+const NUM_KEY = ['NO', 'NOMOR'];
+// Kolom yang tampil di tabel (form tetap menampilkan semua kolom).
+// Kolom "No" di tabel selalu 1, 2, 3 … mengikuti filter & urutan; nomor asli (NO / NOMOR) tetap ada di form.
+const DISPLAY = {
+  ASESI: ['TAHUN','NAMA ASESI','SKEMA','NAMA ASESOR','BATCH SERTIFIKASI','TANGGAL UJI','KOMPETEN','STATUS SERTIFIKAT','NO SERTIFIKAT','LINK SERTIFIKAT'],
+  ASESOR: ['NAMA','MET','STATUS PEGAWAI','STATUS ASESOR','ALL SKEMA','TANGGAL EXP 1','JUMLAH SURAT TUGAS','JUMLAH ASESI'],
+  SKEMA: ['KODE SKEMA LSP','NAMA SKEMA SINGKAT','JENIS','STATUS SKEMA','JUMLAH UNIT KOMPETENSI'],
+  'UNIT KOMPETENSI': ['NAMA SKEMA','KODE UNIT','JUDUL UNIT'],
+  TUK: ['PULAU','KODE TUK','NAMA TUK','ALAMAT'],
+  TIMELINE: ['EVENT','TGL MULAI','TGL SELESAI','JENIS','METODE','STATUS','TAMPIL DI WEB'],
+  TARGET: ['TAHUN','SKEMA','TARGET BATCH','TARGET PESERTA','KODE SKEMA LSP'],
+  KONTEN: ['KUNCI','NILAI','KETERANGAN']
+};
+const LONG = ['ALAMAT','NILAI','EVENT','NAMA','NAMA SKEMA','KETERANGAN','CATATAN','ALL SKEMA','JUDUL UNIT'];
+const PAGE = 50;
+// Filter per tab (centang, bisa pilih lebih dari satu). cols: kolom yang dicocokkan (salah satu cukup),
+// year: cocokkan tahun dari tanggal, nama: kolom nama untuk label, kosong: pilihan untuk nilai kosong.
+// Kolom TAHUN otomatis mendapat filter Tahun.
+const FILTERS = {
+  ASESI: [{ k: 'skema', label: 'Skema', cols: ['KODE SKEMA LSP'] }, { k: 'asesor', label: 'Asesor', cols: ['MET ASESOR'], nama: 'NAMA ASESOR', kosong: 'Belum ada asesor' },
+    { k: 'kompeten', label: 'Hasil uji', cols: ['KOMPETEN'] }, { k: 'status', label: 'Status sertifikat', cols: ['STATUS SERTIFIKAT'] }],
+  ASESOR: [{ k: 'skema', label: 'Skema', cols: ['KODE SKEMA 1', 'KODE SKEMA 2', 'KODE SKEMA 3', 'KODE SKEMA 4', 'KODE SKEMA 5'] },
+    { k: 'pegawai', label: 'Status pegawai', cols: ['STATUS PEGAWAI'] }, { k: 'asesor', label: 'Status asesor', cols: ['STATUS ASESOR'] }],
+  SKEMA: [{ k: 'jenis', label: 'Jenis', cols: ['JENIS'] }, { k: 'status', label: 'Status skema', cols: ['STATUS SKEMA'] }],
+  TUK: [{ k: 'pulau', label: 'Pulau', cols: ['PULAU'] }],
+  TIMELINE: [{ k: 'tahun', label: 'Tahun', cols: ['TGL MULAI'], year: true }, { k: 'jenis', label: 'Jenis', cols: ['JENIS'] },
+    { k: 'metode', label: 'Metode', cols: ['METODE'] }, { k: 'status', label: 'Status', cols: ['STATUS'] }, { k: 'web', label: 'Tampil di web', cols: ['TAMPIL DI WEB'] }],
+  TARGET: [{ k: 'skema', label: 'Skema', cols: ['KODE SKEMA LSP'] }]
+};
+function fval(f, v) { return f.year ? String(v || '').slice(0, 4) : String(v === null || v === undefined ? '' : v).trim(); }
+function filterDefs(name, d) {
+  const list = (FILTERS[name] || []).slice();
+  if (d.headers.includes('TAHUN') && !list.some(f => f.k === 'tahun')) list.unshift({ k: 'tahun', label: 'Tahun', cols: ['TAHUN'], desc: true });
+  return list.map(f => Object.assign({}, f, { idx: f.cols.map(c => d.headers.indexOf(c)).filter(i => i >= 0) })).filter(f => f.idx.length);
+}
+// Pilihan filter + jumlah data (dihitung dari data yang lolos filter lain).
+function filterItems(d, f, base) {
+  const lab = d.cols[f.idx[0]].labels || {};
+  const nama = {};
+  if (f.nama) { const iN = d.headers.indexOf(f.nama); d.rows.forEach(r => { const v = fval(f, r.v[f.idx[0]]); if (v && iN >= 0 && r.v[iN]) nama[v] = r.v[iN]; }); }
+  const cnt = {};
+  base.forEach(r => new Set(f.idx.map(i => fval(f, r.v[i]))).forEach(v => { cnt[v] = (cnt[v] || 0) + 1; }));
+  const t = v => String(nama[v] || lab[v] || v);
+  const vals = [...new Set(d.rows.flatMap(r => f.idx.map(i => fval(f, r.v[i]))))].filter(v => v !== '' && v !== '-')
+    .sort((a, b) => (f.year || f.desc) ? Number(b) - Number(a) : t(a).localeCompare(t(b), 'id'));
+  const items = vals.map(v => ({ v, t: t(v), n: cnt[v] || 0 }));
+  if (f.kosong) items.unshift({ v: '', t: f.kosong, n: cnt[''] || 0, kosong: true });
+  return items;
+}
+// Tombol filter yang membuka daftar centang (cari, Pilih semua, Kosongkan). Tidak ada yang dicentang = semua.
+function msel(label, getItems, getSel, setSel) {
+  const btn = h('button', { class: 'form-select ms-btn', type: 'button', 'aria-label': 'Filter ' + label, 'aria-expanded': 'false' });
+  const cari = h('input', { class: 'form-control form-control-sm', placeholder: 'Cari ' + label.toLowerCase() + '…', 'aria-label': 'Cari ' + label });
+  const ul = h('ul', { class: 'ms-list' });
+  const panel = h('div', { class: 'ms-panel d-none', role: 'dialog', 'aria-label': 'Pilih ' + label });
+  const wrap = h('div', { class: 'ms f-sel' }, btn, panel);
+  const terlihat = items => { const q = cari.value.trim().toLowerCase(); return q ? items.filter(i => i.t.toLowerCase().includes(q)) : items; };
+  function judul(items) {
+    const sel = getSel();
+    const t = !sel.length ? 'Semua' : sel.length === 1 ? ((items.find(i => i.v === sel[0]) || { t: sel[0] }).t) : sel.length + ' dipilih';
+    btn.textContent = '';
+    btn.append(h('span', { class: 'ms-l', text: label + ': ' }), h('span', { class: 'ms-v' + (sel.length ? ' on' : ''), text: t }));
+    btn.title = sel.length > 1 ? sel.map(v => (items.find(i => i.v === v) || { t: v }).t).join(', ') : '';
+    wrap.classList.toggle('active', sel.length > 0);
+  }
+  function daftar(items) {
+    const fokus = document.activeElement && ul.contains(document.activeElement) ? document.activeElement.value : null;
+    const sel = getSel();
+    ul.textContent = '';
+    const vis = terlihat(items);
+    if (!vis.length) ul.append(h('li', { class: 'text-muted small p-2', text: 'Tidak ada pilihan' }));
+    vis.forEach(it => {
+      const cb = h('input', { type: 'checkbox', class: 'form-check-input m-0', value: it.v, checked: sel.includes(it.v),
+        onchange: e => { const now = getSel().filter(v => v !== it.v); if (e.target.checked) now.push(it.v); setSel(now); } });
+      ul.append(h('li', { class: it.kosong ? 'ms-k' : '' }, h('label', null, cb, h('span', { class: 'ms-t', text: it.t }), h('span', { class: 'ms-n', text: it.n.toLocaleString('id-ID') }))));
+      if (fokus !== null && fokus === it.v) cb.focus();
+    });
+  }
+  const buka = () => !panel.classList.contains('d-none');
+  function refresh() { const items = getItems(); judul(items); if (buka()) daftar(items); }
+  function tutup() { panel.classList.add('d-none'); btn.setAttribute('aria-expanded', 'false'); }
+  cari.addEventListener('input', () => daftar(getItems()));
+  panel.append(getItems().length > 6 ? cari : null,
+    h('div', { class: 'ms-act' },
+      h('button', { type: 'button', onclick: () => setSel(terlihat(getItems()).map(i => i.v).concat(cari.value.trim() ? getSel() : []).filter((v, k, a) => a.indexOf(v) === k)) }, 'Pilih semua'),
+      h('button', { type: 'button', onclick: () => setSel([]) }, 'Kosongkan')),
+    ul);
+  btn.addEventListener('click', () => {
+    const akan = !buka();
+    document.querySelectorAll('.ms-panel').forEach(p => p.classList.add('d-none'));
+    document.querySelectorAll('.ms-btn').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    if (akan) { panel.classList.remove('d-none'); btn.setAttribute('aria-expanded', 'true'); cari.value = ''; daftar(getItems()); if (cari.isConnected) cari.focus(); }
+  });
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && buka()) { e.stopPropagation(); tutup(); btn.focus(); } });
+  wrap.refresh = refresh;
+  refresh();
+  return wrap;
+}
+document.addEventListener('click', e => {
+  document.querySelectorAll('.ms').forEach(m => { if (!m.contains(e.target)) { const p = m.querySelector('.ms-panel'); if (p && !p.classList.contains('d-none')) { p.classList.add('d-none'); m.querySelector('.ms-btn').setAttribute('aria-expanded', 'false'); } } });
+});
+
+// ---------- ringkasan kecil di tiap tab ----------
+function tglD(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+// k: kunci kartu ('' = total), test: kartu bisa diklik untuk memfilter tabel, nilai: angka khusus (tidak bisa diklik).
+function cardDefs(name) {
+  const d = S.data[name]; if (!d) return [];
+  const A = c => d.headers.indexOf(c);
+  const has = (...cs) => cs.every(c => A(c) >= 0);
+  const val = (r, c) => String(r.v[A(c)] === null || r.v[A(c)] === undefined ? '' : r.v[A(c)]).trim().toUpperCase();
+  const eq = (c, x) => r => val(r, c) === x;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const tot = t => ({ k: '', t, warna: 'navy' });
+  if (name === 'ASESI' && has('KOMPETEN', 'STATUS SERTIFIKAT')) return [tot('Total asesi'),
+    { k: 'kom', t: 'Kompeten', warna: 'green', test: eq('KOMPETEN', 'KOMPETEN') },
+    { k: 'bk', t: 'Belum kompeten', warna: 'red', test: r => val(r, 'KOMPETEN') !== 'KOMPETEN' },
+    { k: 'aktif', t: 'Sertifikat aktif', warna: 'green', test: eq('STATUS SERTIFIKAT', 'AKTIF') },
+    { k: 'proses', t: 'Proses terbit', warna: 'yellow', test: eq('STATUS SERTIFIKAT', 'PROSES TERBIT') },
+    { k: 'exp', t: 'Sertifikat expired', warna: 'red', test: eq('STATUS SERTIFIKAT', 'EXPIRED') }];
+  if (name === 'ASESOR' && has('STATUS ASESOR')) {
+    const exp = r => tglD(r.v[A('TANGGAL EXP 2')]) || tglD(r.v[A('TANGGAL EXP 1')]);
+    const batas = new Date(now.getTime()); batas.setMonth(batas.getMonth() + 6);
+    return [tot('Total asesor'),
+      { k: 'aktif', t: 'Sertifikat aktif', warna: 'green', test: eq('STATUS ASESOR', 'ACTIVE') },
+      { k: 'exp', t: 'Sertifikat expired', warna: 'red', test: eq('STATUS ASESOR', 'EXPIRED') },
+      { k: 'segera', t: 'Expired dalam 6 bulan', warna: 'yellow', test: r => { const e = exp(r); return val(r, 'STATUS ASESOR') === 'ACTIVE' && !!e && e >= now && e <= batas; } },
+      has('JUMLAH SURAT TUGAS') ? { k: 'nol', t: 'Belum pernah bertugas', warna: 'grey', test: r => !(Number(r.v[A('JUMLAH SURAT TUGAS')]) > 0) } : null].filter(Boolean);
+  }
+  if (name === 'SKEMA' && has('STATUS SKEMA')) {
+    const as = S.data.ASESOR;
+    let punya = null;
+    if (as) {
+      const iSt = as.headers.indexOf('STATUS ASESOR');
+      const ik = as.headers.filter(c => /^KODE SKEMA \d$/.test(c)).map(c => as.headers.indexOf(c));
+      punya = new Set();
+      as.rows.forEach(r => { if (String(r.v[iSt]).toUpperCase() === 'ACTIVE') ik.forEach(i => punya.add(String(r.v[i]).trim())); });
+    }
+    return [tot('Total skema'),
+      { k: 'aktif', t: 'Skema aktif', warna: 'green', test: eq('STATUS SKEMA', 'AKTIF') },
+      { k: 'cabut', t: 'Skema dicabut', warna: 'red', test: eq('STATUS SKEMA', 'DICABUT') },
+      has('JUMLAH UNIT KOMPETENSI') ? { k: 'unit', t: 'Jumlah unit', warna: 'blue', nilai: rows => rows.reduce((n, r) => n + (Number(r.v[A('JUMLAH UNIT KOMPETENSI')]) || 0), 0) } : null,
+      punya ? { k: 'tanpa', t: 'Tanpa asesor aktif', warna: 'yellow', test: r => !punya.has(String(r.v[A('KODE SKEMA LSP')]).trim()) } : null].filter(Boolean);
+  }
+  if (name === 'TUK' && has('PULAU')) {
+    const pl = [...new Set(d.rows.map(r => String(r.v[A('PULAU')] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+    return [tot('Total TUK')].concat(pl.map(p => ({ k: 'p:' + p, t: p, warna: 'blue', test: r => String(r.v[A('PULAU')] || '').trim() === p })));
+  }
+  if (name === 'TIMELINE' && has('TGL MULAI')) {
+    const mulai = r => tglD(r.v[A('TGL MULAI')]);
+    const akhir = r => tglD(r.v[A('TGL SELESAI')]) || mulai(r);
+    return [tot('Total kegiatan'),
+      { k: 'datang', t: 'Akan datang', warna: 'blue', test: r => { const m = mulai(r); return !!m && m > now; } },
+      { k: 'jalan', t: 'Berlangsung', warna: 'yellow', test: r => { const m = mulai(r), a = akhir(r); return !!m && m <= now && a >= now; } },
+      { k: 'selesai', t: 'Selesai', warna: 'grey', test: r => { const a = akhir(r); return !!a && a < now; } },
+      has('METODE') ? { k: 'on', t: 'Online', warna: 'green', test: eq('METODE', 'ONLINE') } : null,
+      has('METODE') ? { k: 'off', t: 'Offline', warna: 'navy', test: eq('METODE', 'OFFLINE') } : null].filter(Boolean);
+  }
+  if (name === 'TARGET' && has('TARGET PESERTA', 'TAHUN', 'KODE SKEMA LSP') && S.data.ASESI) {
+    const ai = S.data.ASESI, iT = ai.headers.indexOf('TAHUN'), iK = ai.headers.indexOf('KODE SKEMA LSP');
+    const real = {};
+    ai.rows.forEach(r => { const k = String(r.v[iT]) + '|' + String(r.v[iK]).trim(); real[k] = (real[k] || 0) + 1; });
+    const re = r => real[String(r.v[A('TAHUN')]) + '|' + String(r.v[A('KODE SKEMA LSP')]).trim()] || 0;
+    const tp = r => Number(r.v[A('TARGET PESERTA')]) || 0;
+    const sum = (rows, f) => rows.reduce((n, r) => n + f(r), 0);
+    return [{ k: '', t: 'Target peserta', warna: 'navy', nilai: rows => sum(rows, tp) },
+      { k: 'real', t: 'Realisasi peserta', warna: 'blue', nilai: rows => sum(rows, re) },
+      { k: 'pct', t: 'Capaian', warna: 'green', nilai: rows => { const t = sum(rows, tp); return t ? (Math.round(sum(rows, re) / t * 1000) / 10).toLocaleString('id-ID') + '%' : '–'; } },
+      { k: 'belum', t: 'Skema belum tercapai', warna: 'red', test: r => re(r) < tp(r) }];
+  }
+  return [];
+}
+function drawCards(name) {
+  const box = $('cards'); if (!box) return;
+  const defs = cardDefs(name);
+  box.textContent = '';
+  box.classList.toggle('d-none', !defs.length);
+  if (!defs.length) return;
+  const base = filtered(name, { noCard: true, raw: true });
+  defs.forEach(c => {
+    const n = c.nilai ? c.nilai(base) : c.test ? base.filter(c.test).length : base.length;
+    const klik = c.k === '' || !!c.test;
+    const on = klik && (c.test ? S.card === c.k : !S.card);
+    box.append(h(klik ? 'button' : 'div', { class: 'sum-card w-' + c.warna + (on ? ' on' : '') + (klik ? '' : ' static'),
+        type: klik ? 'button' : null, 'aria-pressed': klik ? String(on) : null,
+        title: c.test ? 'Klik untuk menampilkan data ini saja' : c.k === '' ? 'Tampilkan semua' : null,
+        onclick: klik ? () => { S.card = c.test && S.card !== c.k ? c.k : ''; S.page = 1; drawTable(); } : null },
+      h('span', { class: 'sc-l', text: c.t }), h('span', { class: 'sc-n', text: typeof n === 'number' ? n.toLocaleString('id-ID') : n })));
+  });
+}
+const S = { session:null, user:null, sheets:[], data:{}, view:'report', page:1, q:'', skema:'', card:'', fui:[], f:{}, open:'', sort:null, report:null, editing:null };
+// Form tanpa bagian "Kolom otomatis".
+const NO_AUTO_PREVIEW = ['ASESI', 'ASESOR'];
+
+// ---------- util ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'text') el.textContent = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().slice(0, 10);
+function fmtDate(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; }
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+// "2026-12-22 12:13:40" / "22/12/2026 12:13:40" -> { tgl: '22 Des 2026', jam: '12:13' }
+function waktu(v) {
+  const t = String(v || '').trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(t), d, mo, y, hh, mm;
+  if (m) { y = m[1]; mo = +m[2]; d = +m[3]; hh = m[4]; mm = m[5]; }
+  else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(t))) { d = +m[1]; mo = +m[2]; y = m[3]; hh = m[4]; mm = m[5]; }
+  else return { tgl: t, jam: '' };
+  return { tgl: `${d} ${BLN[mo - 1] || mo} ${y}`, jam: hh ? `${String(hh).padStart(2, '0')}:${mm}` : '' };
+}
+function waktuStr(v) { const w = waktu(v); return w.jam ? `${w.tgl}, ${w.jam}` : w.tgl; }
+function judulKata(s) { return String(s || '').toLowerCase().replace(/(^|[\s\/(])([a-z])/g, (x, a, b) => a + b.toUpperCase()); }
+function show(v, col) { if (v === '' || v === null || v === undefined) return ''; return col && col.type === 'date' ? fmtDate(v) : String(v); }
+function toast(msg, kind = 'success') {
+  const t = h('div', { class: `toast align-items-center text-bg-${kind} border-0 show mb-2`, role: 'alert' },
+    h('div', { class: 'd-flex' }, h('div', { class: 'toast-body', text: msg }),
+      h('button', { type: 'button', class: 'btn-close btn-close-white me-2 m-auto', onclick: () => t.remove() })));
+  $('toast-box').append(t);
+  setTimeout(() => t.remove(), kind === 'danger' ? 8000 : 3500);
+}
+function busy(on) { $('spin').classList.toggle('hidden', !on); }
+const canEdit = () => S.user && ['SUPERADMIN', 'EDITOR'].includes(S.user.peran);
+const isSuper = () => S.user && S.user.peran === 'SUPERADMIN';
+// Password diubah dulu di browser (PBKDF2-SHA256, 150.000 putaran) sebelum dikirim. Server tidak pernah melihat password asli.
+async function prehash(username, password) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 150000,
+    salt: enc.encode('LSPBM-v1|' + username.trim().toLowerCase()) }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+function pwProblem(pw) {
+  if (pw.length < 8) return 'Password minimal 8 karakter.';
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'Password harus berisi huruf dan angka.';
+  return '';
+}
+function tempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  let pw = '';
+  r.forEach(x => { pw += chars[x % chars.length]; });
+  return /\d/.test(pw) && /[A-Za-z]/.test(pw) ? pw : tempPassword();
+}
+function stBadge(v) {
+  const map = { AKTIF:'success', ACTIVE:'success', KOMPETEN:'success', SELESAI:'secondary', YA:'success',
+    EXPIRED:'danger', 'BELUM KOMPETEN':'danger', DICABUT:'danger', TERMINATE:'danger', TIDAK:'secondary',
+    'PROSES TERBIT':'warning', RENCANA:'info', BERJALAN:'warning', PENSION:'secondary' };
+  return map[v] ? h('span', { class: `badge badge-st text-bg-${map[v]}`, text: v }) : null;
+}
+
+// ---------- status koneksi ----------
+// Hijau = terhubung & semua tersimpan; kuning = sedang memproses / ada isian belum disimpan; merah = tidak terhubung / gagal simpan.
+const CONN = { jalan: 0, putus: false, kotor: false };
+function connDraw() {
+  const el = $('conn'); if (!el) return;
+  const st = CONN.putus ? 'err' : (CONN.jalan || CONN.kotor) ? 'busy' : 'ok';
+  el.className = 'conn ' + st;
+  el.querySelector('.lbl').textContent = CONN.putus ? (CONN.kotor ? 'Tidak terhubung · data belum disimpan' : 'Tidak terhubung')
+    : CONN.jalan ? 'Memproses…' : CONN.kotor ? 'Data belum disimpan' : 'Terhubung';
+}
+function setKotor(on) { CONN.kotor = !!on; connDraw(); }
+window.addEventListener('beforeunload', e => {
+  if (S.session && (CONN.kotor || CONN.jalan || CONN.putus)) { e.preventDefault(); e.returnValue = ''; }
+});
+window.addEventListener('offline', () => { CONN.putus = true; connDraw(); });
+window.addEventListener('online', () => { cekKoneksi(); });
+async function cekKoneksi() {
+  try { const r = await fetch(CONFIG.API_URL + '?action=ping', { cache: 'no-store' }); const j = await r.json(); CONN.putus = !j.ok; }
+  catch (e) { CONN.putus = true; }
+  connDraw();
+}
+setInterval(() => { if (S.session && !CONN.jalan) cekKoneksi(); }, 60000);
+
+// ---------- API ----------
+async function api(action, payload = {}) {
+  CONN.jalan++; connDraw();
+  try { return await apiRaw(action, payload); }
+  finally { CONN.jalan = Math.max(0, CONN.jalan - 1); connDraw(); }
+}
+async function apiRaw(action, payload) {
+  let res;
+  try {
+    res = await fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, session: S.session }, payload)) });
+  } catch (e) { CONN.putus = true; throw new Error('Tidak bisa terhubung ke server. Periksa koneksi dan API_URL.'); }
+  let j;
+  try { j = await res.json(); } catch (e) { CONN.putus = true; throw new Error('Jawaban server tidak terbaca. Pastikan Web App di-deploy dengan akses "Anyone".'); }
+  CONN.putus = !!(j && !j.ok && j.code >= 500);
+  if (!j.ok) {
+    if (j.code === 401 && S.session) { logout(j.error); }
+    if (j.code === 428) { showChange(true); }
+    throw new Error(j.error || 'Terjadi kesalahan');
+  }
+  return j.data;
+}
+
+// ---------- login ----------
+function loginForm(which) {
+  ['f-login', 'f-change', 'f-setup'].forEach(id => $(id).classList.toggle('hidden', id !== which));
+  $('login-sub').textContent = { 'f-login': 'Masuk dengan username dan password', 'f-change': 'Ganti password', 'f-setup': 'Setup superadmin' }[which];
+}
+// Kontak admin dari sheet KONTEN (wa_admin, email_admin), tanpa login.
+let kontakDone = false;
+async function loadKontak() {
+  if (kontakDone || CONFIG.API_URL.startsWith('GANTI')) return;
+  try {
+    const r = await fetch(CONFIG.API_URL + '?action=kontak');
+    const j = await r.json();
+    const k = j.data || j;
+    const box = $('kontak-admin');
+    box.textContent = '';
+    const wa = String(k.wa_admin || '').replace(/\D/g, '').replace(/^0/, '62');
+    if (wa) box.append(h('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener' }, h('i', { class: 'fab fa-whatsapp me-1' }), 'WhatsApp admin'));
+    const em = String(k.email_admin || '').trim();
+    if (em && /^[^\s@<>"]+@[^\s@<>"]+$/.test(em)) { if (wa) box.append(' · '); box.append(h('a', { href: 'mailto:' + em }, h('i', { class: 'fas fa-envelope me-1' }), em)); }
+    kontakDone = true;
+  } catch (e) { /* tetap tampil teks "Hubungi admin" */ }
+}
+function showLogin(msg) {
+  loadKontak();
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('login-msg').textContent = msg || '';
+  if (CONFIG.API_URL.startsWith('GANTI')) $('login-msg').textContent = 'API_URL di admin.html belum diisi. Lihat panduan.';
+  loginForm('f-login');
+  $('l-pass').value = '';
+  setTimeout(() => $('l-user').focus(), 50);
+}
+function showChange(forced) {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('login-msg').textContent = '';
+  $('c-info').classList.toggle('hidden', !forced);
+  $('c-cancel').classList.toggle('hidden', !!forced);
+  ['c-old', 'c-new', 'c-new2'].forEach(id => { $(id).value = ''; });
+  loginForm('f-change');
+  setTimeout(() => $('c-old').focus(), 50);
+}
+async function doLogin(e) {
+  e.preventDefault();
+  const user = $('l-user').value.trim().toLowerCase(), pw = $('l-pass').value;
+  if (!user || !pw) return;
+  $('l-btn').disabled = true; $('login-msg').textContent = '';
+  try {
+    const d = await api('login', { username: user, pre: await prehash(user, pw) });
+    S.session = d.session;
+    sessionStorage.setItem('lspbm_sesi', S.session);
+    $('l-pass').value = '';
+    if (d.user.wajibGanti) { S.user = d.user; showChange(true); } else start();
+  } catch (err) { $('login-msg').textContent = err.message; }
+  finally { $('l-btn').disabled = false; }
+}
+async function doChange(e) {
+  e.preventDefault();
+  const oldPw = $('c-old').value, pw = $('c-new').value;
+  const bad = pwProblem(pw) || (pw !== $('c-new2').value ? 'Ulangi password baru tidak sama.' : '');
+  if (bad) { $('login-msg').textContent = bad; return; }
+  $('c-btn').disabled = true; $('login-msg').textContent = '';
+  try {
+    const u = S.user.username;
+    await api('change_password', { old_pre: await prehash(u, oldPw), new_pre: await prehash(u, pw) });
+    toast('Password berhasil diganti');
+    start();
+  } catch (err) { $('login-msg').textContent = err.message; }
+  finally { $('c-btn').disabled = false; }
+}
+async function doSetup(e) {
+  e.preventDefault();
+  const user = $('s-user').value.trim().toLowerCase(), pw = $('s-pass').value;
+  const bad = pwProblem(pw) || (pw !== $('s-pass2').value ? 'Ulangi password tidak sama.' : '');
+  if (bad) { $('login-msg').textContent = bad; return; }
+  $('s-btn').disabled = true; $('login-msg').textContent = '';
+  try {
+    await api('setup', { kode: $('s-kode').value, username: user, nama: $('s-nama').value.trim(), email: $('s-email').value.trim(),
+      pre: await prehash(user, pw) });
+    ['s-kode', 's-pass', 's-pass2'].forEach(id => { $(id).value = ''; });
+    $('l-user').value = user;
+    showLogin('');
+    toast('Superadmin dibuat. Silakan login.');
+  } catch (err) { $('login-msg').textContent = err.message; }
+  finally { $('s-btn').disabled = false; }
+}
+function logout(msg) {
+  setKotor(false);
+  if (S.session) api('logout').catch(() => {});
+  S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report';
+  sessionStorage.removeItem('lspbm_sesi');
+  showLogin(msg);
+}
+async function start() {
+  busy(true);
+  try {
+    const d = await api('whoami');
+    S.user = d.user; S.sheets = d.sheets;
+    if (S.user.wajibGanti) { showChange(true); return; }
+    $('u-nama').textContent = S.user.nama;
+    $('u-peran').textContent = S.user.peran + ' · ' + S.user.username;
+    $('login').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    renderSide();
+    go(S.view);
+  } catch (e) {
+    if (!S.session) return;
+    if ($('app').classList.contains('hidden')) showLogin(e.message);
+  } finally { busy(false); }
+}
+
+// ---------- navigasi ----------
+function renderSide() {
+  const side = $('side');
+  side.textContent = '';
+  const link = (id, icon, text) => h('a', { href: '#', 'data-v': id, class: S.view === id ? 'active' : '',
+    onclick: e => { e.preventDefault(); side.classList.remove('open'); go(id); } }, h('i', { class: `fas ${icon} fa-fw` }), text);
+  side.append(h('div', { class: 'sec', text: 'Laporan' }), link('report', 'fa-chart-column', 'Ringkasan & Report'));
+  side.append(h('div', { class: 'sec', text: 'Data' }));
+  // Unit kompetensi dikelola di dalam tab Skema.
+  S.sheets.filter(s => s !== 'KONTEN' && s !== 'UNIT KOMPETENSI').forEach(s => side.append(link(s, ICON[s], s === 'SKEMA' && S.sheets.includes('UNIT KOMPETENSI') ? 'Skema & Unit' : (LABEL[s] || s))));
+  side.append(h('div', { class: 'sec', text: 'Pengaturan' }));
+  S.sheets.filter(s => s === 'KONTEN').forEach(s => side.append(link(s, ICON[s], LABEL[s] || s)));
+  if (isSuper()) side.append(link('users', 'fa-users-gear', 'Akun User'));
+  side.append(link('log', 'fa-clock-rotate-left', 'Riwayat Perubahan'));
+  if (isSuper()) side.append(link('loginlog', 'fa-door-open', 'Riwayat Login'));
+}
+function go(view, skema) {
+  S.view = view; S.page = 1; S.q = ''; S.sort = null; S.skema = skema || ''; S.card = ''; S.f = {}; S.open = ''; S.fui = [];
+  document.querySelectorAll('#side a').forEach(a => a.classList.toggle('active', a.dataset.v === view));
+  if (view === 'report') return viewReport();
+  if (view === 'log') return viewLog('log', 'Riwayat Perubahan');
+  if (view === 'loginlog') return viewLog('login_log', 'Riwayat Login');
+  if (view === 'users') return viewUsers();
+  return viewSheet(view);
+}
+
+// ---------- tampilan sheet ----------
+async function loadSheet(name, force) {
+  if (!S.data[name] || force) S.data[name] = await api('list', { sheet: name });
+  return S.data[name];
+}
+async function viewSheet(name, force) {
+  const main = $('main');
+  if (!S.data[name] || force) {
+    main.textContent = '';
+    main.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Memuat data…'));
+    try { await loadSheet(name, true); } catch (e) { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: e.message })); return; }
+  }
+  // data pendukung untuk panel unit dan ringkasan (skema tanpa asesor, realisasi target)
+  const pendukung = ({ SKEMA: ['UNIT KOMPETENSI', 'ASESOR'], TARGET: ['ASESI'] }[name] || []).filter(x => S.sheets.includes(x));
+  await Promise.all(pendukung.map(x => loadSheet(x, !!force && x === 'UNIT KOMPETENSI').catch(e => toast(e.message, 'danger'))));
+  if (S.view !== name) return;
+  const d = S.data[name];
+  const iS = d.headers.indexOf('KODE SKEMA LSP');
+  const skLabels = iS >= 0 && d.cols[iS].labels;
+
+  main.textContent = '';
+  const search = h('input', { class: 'form-control f-search', placeholder: 'Cari…', value: S.q, oninput: e => { S.q = e.target.value; S.page = 1; drawTable(); } });
+  const sortSel = h('select', { class: 'form-select sort-mobile', 'aria-label': 'Urutkan', onchange: e => {
+      const [c, dir] = e.target.value.split(':'); S.sort = c === '' ? null : { col: Number(c), dir: Number(dir) }; S.page = 1; drawTable(); } },
+    h('option', { value: '', text: 'Urutan: sesuai nomor' }),
+    (DISPLAY[name] || d.headers.slice(0, 6)).map(c => d.headers.indexOf(c)).filter(i => i >= 0).flatMap(i => [
+      h('option', { value: i + ':1', text: d.headers[i] + ' (A–Z)' }), h('option', { value: i + ':-1', text: d.headers[i] + ' (Z–A)' })]));
+  const skemaSel = name === 'UNIT KOMPETENSI' && skLabels ? h('select', { class: 'form-select', style: 'width:auto;min-width:220px;max-width:340px;flex:0 0 auto',
+      onchange: e => { S.skema = e.target.value; S.page = 1; drawTable(); } },
+    h('option', { value: '', text: 'Semua skema' }),
+    Object.keys(skLabels).map(k => h('option', { value: k, text: skLabels[k] || k, selected: S.skema === k }))) : null;
+
+  S.fui = filterDefs(name, d).map(f => msel(f.label, () => filterItems(d, f, filtered(name, { skip: f.k, raw: true })),
+    () => S.f[f.k] || [], v => { S.f[f.k] = v; S.page = 1; drawTable(); }));
+  const fSel = S.fui;
+  const resetBtn = h('button', { class: 'btn btn-outline-secondary f-reset', type: 'button', title: 'Hapus semua filter dan pencarian', onclick: () => {
+      S.q = ''; S.card = ''; S.f = {}; if (name === 'UNIT KOMPETENSI') S.skema = ''; S.sort = null; S.page = 1; viewSheet(name); } },
+    h('i', { class: 'fas fa-filter-circle-xmark me-1' }), 'Reset');
+  main.append(
+    h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-3' },
+      h('h4', { class: 'fw-bold mb-0 me-2' }, h('i', { class: `fas ${ICON[name]} me-2`, style: 'color:var(--navy)' }), LABEL[name] || name),
+      h('span', { class: 'text-muted', id: 'count' }),
+      h('div', { class: 'ms-auto d-flex gap-2 flex-wrap no-print' },
+        canEdit() ? h('button', { class: 'btn btn-gold', type: 'button', onclick: () => openForm(name, null) }, h('i', { class: 'fas fa-plus me-1' }), name === 'SKEMA' ? 'Tambah skema' : 'Tambah') : null,
+        name === 'ASESI' && canEdit() && d.bulk ? h('button', { class: 'btn btn-outline-primary', type: 'button', onclick: openBulk }, h('i', { class: 'fas fa-file-arrow-up me-1' }), 'Upload bulk') : null,
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => exportSheet(name, 'xlsx') }, h('i', { class: 'fas fa-file-excel me-1' }), 'Excel'),
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => exportSheet(name, 'csv') }, h('i', { class: 'fas fa-file-csv me-1' }), 'CSV'),
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', title: 'Muat ulang', onclick: () => viewSheet(name, true) }, h('i', { class: 'fas fa-rotate' })))),
+    h('div', { class: 'sum-cards', id: 'cards' }),
+    h('div', { class: 'card-x p-3' },
+      h('div', { class: 'd-flex flex-wrap gap-2 mb-2 search-row' }, search, skemaSel, fSel, sortSel, resetBtn),
+      h('div', { class: 'f-info mb-2', id: 'f-info' }),
+      name === 'SKEMA' && S.sheets.includes('UNIT KOMPETENSI') ? h('div', { class: 'small text-muted mb-2' }, h('i', { class: 'fas fa-circle-info me-1' }), 'Klik baris skema untuk melihat dan mengelola unit kompetensinya.') : null,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'table table-hover data mb-0', id: 'tbl' })),
+      h('div', { class: 'd-flex align-items-center justify-content-between mt-2', id: 'pager' })));
+  drawTable();
+}
+// Urutan bawaan: kolom NO / NOMOR dari yang terkecil. Klik judul kolom untuk urut A-Z / Z-A.
+function defaultSort(d) {
+  const i = d.headers.findIndex(c => NUM_KEY.includes(c));
+  return i >= 0 ? { col: i, dir: 1 } : null;
+}
+function cmp(a, b) {
+  const ea = a === '' || a === null || a === undefined, eb = b === '' || b === null || b === undefined;
+  if (ea || eb) return ea && eb ? 0 : ea ? 1 : -1;       // kosong selalu di bawah
+  const na = Number(a), nb = Number(b);
+  if (!isNaN(na) && !isNaN(nb)) return na - nb;
+  return String(a).localeCompare(String(b), 'id', { numeric: true, sensitivity: 'base' });
+}
+function filtered(name, opt) {
+  opt = opt || {};
+  const d = S.data[name];
+  const iS = d.headers.indexOf('KODE SKEMA LSP');
+  const q = S.q.trim().toLowerCase();
+  const fl = filterDefs(name, d).filter(f => f.k !== opt.skip && (S.f[f.k] || []).length);
+  const kartu = !opt.noCard && S.card ? (cardDefs(name).find(c => c.k === S.card) || {}).test : null;
+  let rows = d.rows.filter(r => (!S.skema || String(r.v[iS]) === S.skema) &&
+    fl.every(f => f.idx.some(i => S.f[f.k].includes(fval(f, r.v[i])))) &&
+    (!kartu || kartu(r)) &&
+    (!q || r.v.some(v => String(v).toLowerCase().includes(q))));
+  if (opt.raw) return rows;
+  const so = S.sort || defaultSort(d);
+  if (so) rows = rows.map((r, k) => [r, k]).sort((x, y) => {
+    const a = x[0].v[so.col], b = y[0].v[so.col];
+    const ea = a === '' || a == null, eb = b === '' || b == null;
+    if (ea !== eb) return ea ? 1 : -1;                     // kosong selalu di bawah
+    return (cmp(a, b) * so.dir) || (x[1] - y[1]);
+  }).map(x => x[0]);
+  return rows;
+}
+// Ringkasan filter aktif di atas tabel, misal "Menampilkan 120 data · Skema: General Banking, Kepatuhan".
+function infoFilter(name, d, n) {
+  const el = $('f-info'); if (!el) return;
+  const bag = filterDefs(name, d).filter(f => (S.f[f.k] || []).length).map(f => {
+    const items = filterItems(d, f, []);
+    return f.label + ': ' + S.f[f.k].map(v => (items.find(i => i.v === v) || { t: v }).t).join(', ');
+  });
+  const kartu = S.card && cardDefs(name).find(c => c.k === S.card);
+  if (kartu) bag.unshift('Ringkasan: ' + kartu.t);
+  if (S.q.trim()) bag.push('Cari: "' + S.q.trim() + '"');
+  el.textContent = bag.length ? `Menampilkan ${n.toLocaleString('id-ID')} data · ` + bag.join(' · ') : '';
+  el.classList.toggle('d-none', !bag.length);
+}
+function setSort(i) {
+  const d = S.data[S.view];
+  const cur = S.sort || defaultSort(d);
+  S.sort = cur && cur.col === i ? { col: i, dir: -cur.dir } : { col: i, dir: 1 };
+  S.page = 1;
+  drawTable();
+}
+function drawTable() {
+  const name = S.view, d = S.data[name];
+  const cols = (DISPLAY[name] || d.headers.slice(0, 6)).map(c => d.headers.indexOf(c)).filter(i => i >= 0);
+  const rows = filtered(name);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  S.page = Math.min(S.page, pages);
+  const slice = rows.slice((S.page - 1) * PAGE, S.page * PAGE);
+  $('count').textContent = `${rows.length.toLocaleString('id-ID')} data`;
+  S.fui.forEach(m => m.refresh());
+  drawCards(name);
+  infoFilter(name, d, rows.length);
+  const tbl = $('tbl');
+  tbl.textContent = '';
+  const so = S.sort || defaultSort(d);
+  const first = (S.page - 1) * PAGE;
+  const ds = defaultSort(d), noOn = ds && so && so.col === ds.col;
+  const noTh = ds ? h('th', { class: 'no sortable' + (noOn ? ' on' : ''), title: 'Urutkan sesuai nomor data', onclick: () => setSort(ds.col) }, 'No',
+      h('i', { class: 'si fas ' + (noOn ? (so.dir > 0 ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short') : 'fa-sort') }))
+    : h('th', { class: 'no', text: 'No' });
+  tbl.append(h('thead', null, h('tr', null, noTh,
+    cols.map(i => { const on = so && so.col === i;
+      return h('th', { class: 'sortable' + (on ? ' on' : ''), title: 'Klik untuk mengurutkan', onclick: () => setSort(i) }, d.headers[i],
+        h('i', { class: 'si fas ' + (on ? (so.dir > 0 ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short') : 'fa-sort') })); }))));
+  const iKode = d.headers.indexOf('KODE SKEMA LSP');
+  const withUnits = name === 'SKEMA' && S.data['UNIT KOMPETENSI'];
+  const body = h('tbody');
+  if (!slice.length) body.append(h('tr', null, h('td', { colspan: cols.length + 1, class: 'text-center text-muted py-4', text: 'Tidak ada data' })));
+  slice.forEach((r, k) => {
+    const kode = withUnits ? String(r.v[iKode]) : '';
+    const open = withUnits && S.open === kode;
+    body.append(h('tr', { class: open ? 'sk-open' : '', onclick: () => {
+        if (withUnits) { S.open = open ? '' : kode; drawTable(); } else openForm(name, r);
+      } },
+      h('td', { class: 'no', 'data-label': 'No', text: (first + k + 1).toLocaleString('id-ID') },
+        withUnits ? h('i', { class: 'fas fa-chevron-' + (open ? 'down' : 'right') + ' ms-2 small text-muted' }) : null),
+      cols.map(i => {
+        const v = show(r.v[i], d.cols[i]);
+        if (d.headers[i] === 'LINK SERTIFIKAT') return h('td', { 'data-label': 'LINK' }, /^https:\/\//i.test(v)
+          ? h('a', { class: 'btn btn-sm btn-outline-primary py-0', href: v, target: '_blank', rel: 'noopener', onclick: e => e.stopPropagation() }, h('i', { class: 'fas fa-up-right-from-square me-1' }), 'Buka')
+          : h('span', { class: 'text-muted small', text: '—' }));
+        if (name === 'ASESI' && d.headers[i] === 'NAMA ASESOR' && !v) return h('td', { 'data-label': 'ASESOR' }, h('span', { class: 'no-asesor', text: 'Belum ada asesor' }));
+        return h('td', { title: v, 'data-label': d.headers[i] }, stBadge(v) || v);
+      })));
+    if (open) body.append(h('tr', { class: 'sk-detail' }, h('td', { colspan: cols.length + 1 }, unitPanel(r, kode))));
+  });
+  tbl.append(body);
+  const pager = $('pager');
+  pager.textContent = '';
+  pager.append(h('span', { class: 'small text-muted', text: `Halaman ${S.page} dari ${pages}` }),
+    h('div', { class: 'btn-group' },
+      h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', disabled: S.page <= 1, onclick: () => { S.page--; drawTable(); } }, '‹ Sebelumnya'),
+      h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', disabled: S.page >= pages, onclick: () => { S.page++; drawTable(); } }, 'Berikutnya ›')));
+}
+
+// ---------- form ----------
+const mForm = () => bootstrap.Modal.getOrCreateInstance($('m-form'));
+// Panel unit kompetensi di bawah baris skema (skema dan unit dalam satu tab).
+function unitPanel(skRow, kode) {
+  const u = S.data['UNIT KOMPETENSI'];
+  const iK = u.headers.indexOf('KODE SKEMA LSP'), iN = u.headers.indexOf('NO UNIT'), iC = u.headers.indexOf('KODE UNIT'), iJ = u.headers.indexOf('JUDUL UNIT');
+  const rows = u.rows.filter(r => String(r.v[iK]) === kode).sort((a, b) => cmp(a.v[iN], b.v[iN]) || cmp(a.v[0], b.v[0]));
+  const stop = e => e.stopPropagation();
+  return h('div', { onclick: stop },
+    h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-2' },
+      h('span', { class: 'fw-semibold' }, h('i', { class: 'fas fa-list-check me-1', style: 'color:var(--navy)' }), `Unit kompetensi (${rows.length})`),
+      h('div', { class: 'ms-auto d-flex gap-2 unit-btns' },
+        h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => openForm('SKEMA', skRow) },
+          h('i', { class: 'fas fa-pen me-1' }), canEdit() ? 'Ubah skema' : 'Detail skema'),
+        canEdit() ? h('button', { class: 'btn btn-sm btn-gold', type: 'button', onclick: () => openForm('UNIT KOMPETENSI', null, { 'KODE SKEMA LSP': kode }) },
+          h('i', { class: 'fas fa-plus me-1' }), 'Tambah unit') : null)),
+    rows.length ? h('table', { class: 'table table-sm table-bordered unit-tbl' },
+      h('thead', null, h('tr', null, h('th', { style: 'width:44px', text: 'No' }), h('th', { class: 'd-none d-md-table-cell', style: 'width:28%', text: 'Kode unit' }), h('th', { text: 'Judul unit' }))),
+      h('tbody', null, rows.map((r, k) => h('tr', { title: canEdit() ? 'Klik untuk mengubah' : '', onclick: () => openForm('UNIT KOMPETENSI', r) },
+        h('td', { text: String(k + 1) }), h('td', { class: 'd-none d-md-table-cell', text: r.v[iC] }),
+        h('td', null, r.v[iJ], h('div', { class: 'kode-sm d-md-none', text: r.v[iC] }))))))
+      : h('div', { class: 'text-muted small', text: 'Belum ada unit untuk skema ini.' }));
+}
+function openForm(name, row, prefill) {
+  const d = S.data[name];
+  S.editing = { name, row };
+  $('mf-title').textContent = (!canEdit() ? 'Detail ' : row ? 'Ubah ' : 'Tambah ') + (LABEL[name] || name);
+  const form = $('mf-form');
+  form.textContent = '';
+  const grid = h('div', { class: 'row g-3' });
+  const gridPriv = h('div', { class: 'row g-3' });
+  const auto = h('div', { class: 'row g-2' });
+  d.cols.forEach((c, i) => {
+    if (c.hidden) return;
+    const val = row ? row.v[i] : (prefill && prefill[c.name]) || '';
+    if (c.formula) {
+      if (row && !NO_AUTO_PREVIEW.includes(name)) auto.append(h('div', { class: 'col-md-6' },
+        h('div', { class: 'small text-muted', text: c.name }), h('div', { class: 'fw-medium', text: show(val, c) || '—' })));
+      return;
+    }
+    const isKey = c.name === d.key, isAuto = c.name === d.auto;
+    let input;
+    const base = { class: 'form-control', name: String(i), id: 'f' + i };
+    if (c.options && c.options.length) {
+      const opts = c.options.slice();
+      if (val !== '' && !opts.includes(String(val))) opts.unshift(String(val));
+      input = h('select', Object.assign({}, base, { class: 'form-select' }), h('option', { value: '', text: '— pilih —' }),
+        opts.map(o => h('option', { value: o, text: optText(c, o, opts), selected: String(val) === o })));
+    } else if (c.type === 'date') {
+      input = h('input', Object.assign({}, base, { type: 'date', value: val }));
+    } else if (c.type === 'number') {
+      input = h('input', Object.assign({}, base, { type: 'number', step: 'any', value: val }));
+    } else if (LONG.includes(c.name) && (name === 'KONTEN' || name === 'TUK' || String(val).length > 60)) {
+      input = h('textarea', Object.assign({}, base, { rows: 3 }));
+      input.value = val;
+    } else {
+      input = h('input', Object.assign({}, base, { type: 'text', value: val }));
+    }
+    if (isAuto && !row) input.placeholder = 'Kosongkan untuk nomor otomatis';
+    if (!canEdit()) input.disabled = true;
+    const wide = input.tagName === 'TEXTAREA' || LONG.includes(c.name);
+    (c.private ? gridPriv : grid).append(h('div', { class: wide ? 'col-12' : 'col-md-6' },
+      h('label', { class: 'form-label', for: 'f' + i }, FIELD_LABEL[c.name] && c.labels ? FIELD_LABEL[c.name] : c.name,
+        isKey && !isAuto ? h('span', { class: 'text-danger', text: ' *' }) : null,
+        c.private ? h('span', { class: 'chip-priv', text: 'privat' }) : null), input));
+  });
+  if (gridPriv.children.length) {
+    form.append(h('div', { class: 'f-sec-title' }, h('i', { class: 'fas fa-circle-info' }), 'Data umum'), grid,
+      h('div', { class: 'f-priv' }, h('div', { class: 'f-sec-title' }, h('i', { class: 'fas fa-lock' }), 'Data privat',
+        h('span', { class: 'fw-normal text-muted text-none', style: 'text-transform:none;letter-spacing:0', text: '· tidak tampil di web publik, tidak terlihat VIEWER' })), gridPriv));
+  } else form.append(grid);
+  if (name === 'ASESI') wireExp(form, d);
+  if (row && auto.children.length) {
+    form.append(h('hr'), h('div', { class: 'small fw-semibold mb-2' }, 'Kolom otomatis', h('span', { class: 'chip-auto', text: 'dihitung spreadsheet' })), auto);
+  }
+  if (name === 'ASESI' && d.asesorSkema) wireAsesor(form, d, row);
+  setKotor(false);
+  if (canEdit()) { form.oninput = () => setKotor(true); form.onchange = () => setKotor(true); }
+  $('mf-del').classList.toggle('hidden', !row || !isSuper());
+  $('mf-save').classList.toggle('hidden', !canEdit());
+  mForm().show();
+}
+// Form asesi: pilihan asesor mengikuti skema. Semua asesor yang memiliki skema itu muncul (apa pun statusnya),
+// dengan label kecil "(Expired)". Asesor boleh dikosongkan dulu.
+// Info masa berlaku di bawah TANGGAL TERBIT: aktif sampai 3 tahun setelah terbit (sama dengan rumus TANGGAL EXP).
+function wireExp(form, d) {
+  const i = d.headers.indexOf('TANGGAL TERBIT');
+  const el = i >= 0 && form.querySelector(`[name="${i}"]`);
+  if (!el) return;
+  const hint = h('div', { class: 'exp-hint' });
+  el.after(hint);
+  const draw = () => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value || '');
+    hint.textContent = '';
+    if (!m) { hint.append(h('span', { class: 'text-muted', text: 'Kosong = Proses Terbit (bila kompeten).' })); return; }
+    const y = +m[1] + 3, mo = +m[2], dd = Math.min(+m[3], new Date(y, mo, 0).getDate());   // seperti EDATE(terbit; 36)
+    const exp = `${y}-${String(mo).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    const lewat = exp < today();
+    hint.append(h('i', { class: 'fas ' + (lewat ? 'fa-circle-xmark text-danger' : 'fa-circle-check text-success') + ' me-1' }),
+      h('span', { class: lewat ? 'text-danger' : 'text-success', text: (lewat ? 'Expired sejak ' : 'Aktif sampai ') + fmtDate(exp) }));
+  };
+  el.addEventListener('input', draw); el.addEventListener('change', draw);
+  draw();
+}
+function wireAsesor(form, d, row) {
+  const iS = d.headers.indexOf('KODE SKEMA LSP'), iM = d.headers.indexOf('MET ASESOR');
+  const skSel = form.querySelector(`[name="${iS}"]`), asSel = form.querySelector(`[name="${iM}"]`);
+  if (!skSel || !asSel || asSel.tagName !== 'SELECT') return;
+  const map = d.asesorSkema;
+  const awal = row ? String(row.v[iM] || '') : '';
+  const help = h('div', { class: 'form-text' });
+  asSel.after(help);
+  const fill = () => {
+    const sk = skSel.value, cur = asSel.value || awal;
+    const mets = Object.keys(map).filter(m => sk && map[m].s.includes(sk))
+      .sort((a, b) => (map[a].st === 'EXPIRED') - (map[b].st === 'EXPIRED') || map[a].n.localeCompare(map[b].n, 'id'));
+    const twin = n => mets.filter(m => map[m].n === n).length > 1;
+    asSel.textContent = '';
+    asSel.append(h('option', { value: '', text: sk ? (mets.length ? '— belum ada asesor —' : '— belum ada asesor untuk skema ini —') : '— pilih skema dulu —' }));
+    if (cur && !mets.includes(cur)) {
+      const nm = map[cur] ? map[cur].n : cur;
+      asSel.append(h('option', { value: cur, text: nm + ' (di luar skema)', selected: true }));
+    }
+    mets.forEach(m => asSel.append(h('option', { value: m, selected: m === cur,
+      text: map[m].n + (twin(map[m].n) ? ` (${m})` : '') + (map[m].st === 'EXPIRED' ? ' (Expired)' : '') })));
+    help.textContent = !sk ? '' : mets.length ? `${mets.length} asesor memiliki skema ini. Boleh dikosongkan dulu.`
+      : 'Belum ada asesor dengan skema ini. Data tetap bisa disimpan tanpa asesor.';
+  };
+  skSel.addEventListener('change', fill);
+  fill();
+}
+// Dropdown menampilkan nama saja; kode tetap yang disimpan. Nama kembar diberi kode di belakangnya.
+function optText(c, o, opts) {
+  if (o === '-') return '— tidak ada —';
+  if (!c.labels || !c.labels[o]) return o;
+  const nm = c.labels[o];
+  const twin = opts.some(x => x !== o && c.labels[x] === nm);
+  return twin ? `${nm} (${o})` : nm;
+}
+async function saveForm() {
+  const { name, row } = S.editing;
+  const d = S.data[name];
+  const record = {};
+  d.cols.forEach((c, i) => {
+    const el = $('mf-form').querySelector(`[name="${i}"]`);
+    if (el) record[c.name] = el.value.trim();
+  });
+  const iKey = d.headers.indexOf(d.key);
+  if (!record[d.key] && d.key !== d.auto) { toast(`${d.key} wajib diisi`, 'danger'); return; }
+  $('mf-save').disabled = true;
+  try {
+    if (row) {
+      const r = await api('update', { sheet: name, row: row._row, key: String(row.v[iKey]), record });
+      toast(r.changed ? 'Perubahan disimpan' : 'Tidak ada perubahan');
+    } else {
+      await api('create', { sheet: name, record });
+      toast('Data ditambahkan');
+    }
+    setKotor(false);
+    mForm().hide();
+    dropRelated();
+    await viewSheet(S.view, true);
+  } catch (e) { toast(e.message + (CONN.putus ? ' Isian form tetap ada, silakan coba simpan lagi.' : ''), 'danger'); }
+  finally { $('mf-save').disabled = false; }
+}
+// Data lain yang ikut berubah (nama di dropdown, jumlah unit) dimuat ulang saat dibuka lagi.
+function dropRelated() { S.data = {}; S.report = null; }
+function askDelete() {
+  const { name, row } = S.editing;
+  const d = S.data[name];
+  const iKey = d.headers.indexOf(d.key);
+  const label = ['NAMA ASESI', 'NAMA', 'EVENT', 'NAMA SKEMA SINGKAT', 'NAMA TUK', 'SKEMA', 'KUNCI', 'EMAIL']
+    .map(c => d.headers.indexOf(c)).filter(i => i >= 0).map(i => row.v[i])[0] || '';
+  $('md-body').textContent = '';
+  $('md-body').append(h('p', null, 'Data ini akan dihapus dari spreadsheet:'),
+    h('p', { class: 'fw-semibold mb-1', text: `${d.key}: ${row.v[iKey]}` }), h('p', { class: 'text-muted', text: label }),
+    h('p', { class: 'small text-muted mb-0', text: 'Nilai lama tetap tercatat di Riwayat Perubahan.' }));
+  mForm().hide();
+  bootstrap.Modal.getOrCreateInstance($('m-del')).show();
+}
+async function doDelete() {
+  if (S.editing.user) {
+    $('md-ok').disabled = true;
+    try {
+      await api('users_delete', { username: S.editing.user.username });
+      bootstrap.Modal.getOrCreateInstance($('m-del')).hide();
+      toast('Akun dihapus');
+      viewUsers();
+    } catch (e) { toast(e.message, 'danger'); }
+    finally { $('md-ok').disabled = false; }
+    return;
+  }
+  const { name, row } = S.editing;
+  const d = S.data[name];
+  $('md-ok').disabled = true;
+  try {
+    await api('delete', { sheet: name, row: row._row, key: String(row.v[d.headers.indexOf(d.key)]) });
+    bootstrap.Modal.getOrCreateInstance($('m-del')).hide();
+    toast('Data dihapus');
+    dropRelated();
+    await viewSheet(S.view, true);
+  } catch (e) { toast(e.message, 'danger'); }
+  finally { $('md-ok').disabled = false; }
+}
+
+// ---------- unduh ----------
+function sheetAoa(d, rows) {
+  const idx = d.cols.map((c, i) => c.hidden ? -1 : i).filter(i => i >= 0);
+  const aoa = [idx.map(i => d.headers[i])];
+  rows.forEach(r => aoa.push(idx.map(i => {
+    const v = r.v[i];
+    if (d.cols[i].type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(v + 'T00:00:00');
+    return v;
+  })));
+  return aoa;
+}
+function download(aoaBySheet, filename, kind) {
+  const wb = XLSX.utils.book_new();
+  for (const [nm, aoa] of Object.entries(aoaBySheet)) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true, dateNF: 'dd/mm/yyyy' });
+    ws['!cols'] = aoa[0].map((_, i) => ({ wch: Math.min(45, Math.max(8, ...aoa.slice(0, 200).map(r => String(r[i] instanceof Date ? '00/00/0000' : (r[i] ?? '')).length))) }));
+    XLSX.utils.book_append_sheet(wb, ws, nm.slice(0, 31));
+  }
+  if (kind === 'csv') {
+    const first = wb.Sheets[wb.SheetNames[0]];
+    const csv = '\ufeff' + XLSX.utils.sheet_to_csv(first, { FS: ';', dateNF: 'dd/mm/yyyy' });
+    const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: filename + '.csv' });
+    document.body.append(a); a.click(); a.remove();
+  } else {
+    XLSX.writeFile(wb, filename + '.xlsx', { cellDates: true });
+  }
+}
+function exportSheet(name, kind) {
+  const d = S.data[name];
+  const rows = filtered(name);
+  const th = S.f.tahun || [];
+  const suffix = th.length ? '_' + th.slice().sort().join('-') : '';
+  download({ [name]: sheetAoa(d, rows) }, `${name}${suffix}_${today()}`, kind);
+}
+
+// ---------- report ----------
+function viewReport() {
+  const main = $('main');
+  main.textContent = '';
+  const box = h('div', { id: 'rep-box' });
+  const yrBox = h('div', { class: 'yr-box', id: 'yr-box' });
+  const chosen = () => [...yrBox.querySelectorAll('input:checked')].map(x => Number(x.value));
+  const fillYears = () => {
+    yrBox.textContent = '';
+    const pick = S.report ? S.report.tahun : [];
+    (S.report ? S.report.tahun_tersedia : []).forEach(y => yrBox.append(h('label', null,
+      h('input', { type: 'checkbox', value: y, checked: pick.includes(y) }), String(y))));
+  };
+  const load = async (tahun) => {
+    box.textContent = '';
+    box.append(h('div', { class: 'text-muted p-3' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Menghitung report…'));
+    try { S.report = await api('report', { tahun }); fillYears(); drawReport(box); }
+    catch (e) { box.textContent = ''; box.append(h('div', { class: 'alert alert-danger', text: e.message })); }
+  };
+  const tag = () => S.report ? S.report.tahun.join('-') : '';
+  main.append(
+    h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mb-3' },
+      h('h4', { class: 'fw-bold mb-0 me-2' }, h('i', { class: 'fas fa-chart-column me-2', style: 'color:var(--navy)' }), 'Ringkasan & Report'),
+      h('div', { class: 'ms-auto d-flex gap-2 align-items-center flex-wrap no-print' },
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => S.report && download({ REPORT: S.report.rows }, `REPORT_${tag()}_${today()}`, 'xlsx') }, h('i', { class: 'fas fa-file-excel me-1' }), 'Excel'),
+        h('button', { class: 'btn btn-outline-secondary', type: 'button', onclick: () => window.print() }, h('i', { class: 'fas fa-print me-1' }), 'Cetak / PDF'),
+        h('button', { class: 'btn btn-gold', type: 'button', onclick: exportAll }, h('i', { class: 'fas fa-download me-1' }), 'Unduh semua data'),
+        null)),
+    h('div', { class: 'card-x p-3 mb-3 no-print' },
+      h('div', { class: 'd-flex flex-wrap align-items-center gap-2' },
+        h('span', { class: 'small fw-semibold me-1', text: 'Tahun' }), yrBox,
+        h('div', { class: 'ms-auto d-flex gap-2' },
+          h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => yrBox.querySelectorAll('input').forEach(x => { x.checked = true; }) }, 'Pilih semua'),
+          h('button', { class: 'btn btn-sm btn-navy', type: 'button', onclick: () => { const t = chosen(); if (!t.length) { toast('Pilih minimal satu tahun', 'warning'); return; } load(t); } },
+            h('i', { class: 'fas fa-play me-1' }), 'Tampilkan'))),
+      h('div', { class: 'small text-muted mt-2', text: 'Pilih satu atau beberapa tahun. Bila lebih dari satu, angkanya digabung.' })),
+    h('div', { class: 'card-x p-3' }, box));
+  if (S.report) { fillYears(); drawReport(box); } else load([]);
+}
+function drawReport(box) {
+  box.textContent = '';
+  const raw = S.report.rows;
+  const rows = raw.map(r => r.map(v => typeof v === 'number' ? v.toLocaleString('id-ID') : (v === null || v === undefined ? '' : String(v))));
+  const tbl = h('table', { class: 'report w-100' });
+  let afterSec = false;
+  rows.forEach((r, k) => {
+    const filled = r.filter(v => v !== '').length;
+    if (filled === 0) { afterSec = false; return; }
+    let cls = '';
+    if (k === 0) cls = 'sec';
+    else if (/^\d+\.\s/.test(r[0]) && filled === 1) { cls = 'sec'; afterSec = true; }
+    else if (afterSec) { cls = 'hd'; afterSec = false; }
+    else if (r[0] === 'Total') cls = 'tot';
+    else if (filled === 1 && r[0].length > 40) cls = 'note';
+    const last = r.reduce((m, v, i) => v !== '' ? i : m, 0);
+    const tr = h('tr', { class: cls });
+    if (cls === 'sec' || cls === 'note') tr.append(h('td', { colspan: 8, text: r[0] }));
+    else r.slice(0, Math.max(last + 1, 2)).forEach((v, i) => tr.append(h('td', { class: i > 0 && (typeof raw[k][i] === 'number' || /^-?[\d.,]+%$|^-$/.test(v)) ? 'num' : '', text: v })));
+    tbl.append(tr);
+  });
+  box.append(h('div', { class: 'report-wrap' }, tbl));
+}
+async function exportAll() {
+  busy(true);
+  try {
+    const out = {};
+    if (S.report) out.REPORT = S.report.rows;
+    for (const s of S.sheets) { const d = await loadSheet(s, true); out[s] = sheetAoa(d, d.rows); }
+    download(out, `Database_LSP_BM_${today()}`, 'xlsx');
+    toast('File berisi data privat (NIP, NO SPT). Simpan dengan aman.', 'warning');
+  } catch (e) { toast(e.message, 'danger'); }
+  finally { busy(false); }
+}
+
+// ---------- upload bulk asesi ----------
+function ymd(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
+function cellText(v) {
+  if (v instanceof Date) return ymd(v);
+  if (v === null || v === undefined) return '';
+  return String(v).trim();
+}
+function readExcel(file) {
+  return file.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, { cellDates: true });
+    const nm = wb.SheetNames.find(n => n.toUpperCase() === 'ASESI') || wb.SheetNames[0];
+    return XLSX.utils.sheet_to_json(wb.Sheets[nm], { defval: '', raw: true });
+  });
+}
+function modal(id, title, size) {
+  let m = $(id);
+  if (!m) {
+    m = h('div', { class: 'modal fade', id, tabindex: '-1' },
+      h('div', { class: 'modal-dialog modal-dialog-scrollable ' + (size || '') },
+        h('div', { class: 'modal-content' },
+          h('div', { class: 'modal-header' }, h('h5', { class: 'modal-title' }), h('button', { type: 'button', class: 'btn-close', 'data-bs-dismiss': 'modal' })),
+          h('div', { class: 'modal-body' }), h('div', { class: 'modal-footer' }))));
+    document.body.append(m);
+  }
+  m.querySelector('.modal-title').textContent = title;
+  m.querySelector('.modal-body').textContent = '';
+  m.querySelector('.modal-footer').textContent = '';
+  return m;
+}
+function downloadTemplate() {
+  const d = S.data.ASESI;
+  const spec = d.bulk;
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([spec.map(b => b.kolom), spec.map(b => b.contoh)]);
+  ws['!cols'] = spec.map(b => ({ wch: Math.max(14, b.kolom.length + 2, String(b.contoh).length + 2) }));
+  XLSX.utils.book_append_sheet(wb, ws, 'ASESI');
+  const col = n => d.cols[d.headers.indexOf(n)] || {};
+  const petunjuk = [['PETUNJUK UPLOAD BULK ASESI'], [''],
+    ['1. Isi data mulai baris 2 di sheet ASESI. Hapus baris contoh sebelum upload.'],
+    ['2. Kolom wajib: ' + spec.filter(b => b.wajib).map(b => b.kolom).join(', ') + '.'],
+    ['3. Tanggal ditulis yyyy-mm-dd (contoh 2026-12-15) atau dd/mm/yyyy.'],
+    ['4. NIP ditulis sebagai teks. Bila NIP diawali angka 0, awali dengan tanda petik: \'0123456789.'],
+    ['5. SKEMA, ASESOR, dan TUK cukup ditulis namanya, persis seperti di sheet daftar. Kodenya juga boleh.'],
+    ['6. ASESOR boleh dikosongkan dulu. TANGGAL LAHIR dipakai untuk cek sertifikat dengan NIP dan tidak tampil di web.'],
+    ['7. Sebelum disimpan, semua baris dicek dulu. Data baru masuk bila tidak ada baris yang salah.']];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(petunjuk), 'PETUNJUK');
+  const sk = col('KODE SKEMA LSP').labels || {}, tk = col('KODE TUK').labels || {};
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['NAMA SKEMA', 'KODE SKEMA']].concat(Object.keys(sk).map(k => [sk[k], k]))), 'DAFTAR SKEMA');
+  const as = d.asesorSkema || {};
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['NAMA ASESOR', 'MET', 'STATUS SERTIFIKAT', 'SKEMA']]
+    .concat(Object.keys(as).sort((a, b) => as[a].n.localeCompare(as[b].n, 'id')).map(m => [as[m].n, m, as[m].st, as[m].s.map(x => sk[x] || x).join('; ')]))), 'DAFTAR ASESOR');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['NAMA TUK', 'KODE TUK']].concat(Object.keys(tk).map(k => [tk[k], k]))), 'DAFTAR TUK');
+  const pil = ['KLASIFIKASI', 'KOMPETEN', 'PERUSAHAAN'].map(n => [n].concat(col(n).options || []));
+  const maxLen = Math.max(...pil.map(p => p.length));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Array.from({ length: maxLen }, (_, r) => pil.map(p => p[r] || ''))), 'PILIHAN');
+  XLSX.writeFile(wb, 'Contoh_Upload_Asesi.xlsx');
+}
+function openBulk() {
+  const m = modal('m-bulk', 'Upload bulk asesi', 'modal-xl');
+  const body = m.querySelector('.modal-body'), foot = m.querySelector('.modal-footer');
+  const file = h('input', { type: 'file', class: 'form-control', accept: '.xlsx,.xls,.csv' });
+  const hasil = h('div', { class: 'mt-3' });
+  const simpan = h('button', { class: 'btn btn-navy', type: 'button', disabled: true }, h('i', { class: 'fas fa-floppy-disk me-1' }), 'Simpan');
+  let rows = [];
+  body.append(
+    h('div', { class: 'row g-3 align-items-end' },
+      h('div', { class: 'col-md-5' }, h('div', { class: 'small fw-semibold mb-1', text: '1. Unduh contoh file' }),
+        h('button', { class: 'btn btn-outline-secondary w-100', type: 'button', onclick: downloadTemplate }, h('i', { class: 'fas fa-file-excel me-1' }), 'Contoh_Upload_Asesi.xlsx')),
+      h('div', { class: 'col-md-7' }, h('div', { class: 'small fw-semibold mb-1', text: '2. Pilih file yang sudah diisi' }), file)),
+    h('div', { class: 'small text-muted mt-2', text: 'Semua baris dicek dulu (skema, asesor, tanggal, data ganda). Data baru disimpan bila tidak ada yang salah.' }),
+    hasil);
+  const render = r => {
+    hasil.textContent = '';
+    const nErr = r.baris.filter(b => b.error.length).length, nWarn = r.baris.filter(b => b.peringatan.length).length;
+    hasil.append(h('div', { class: 'alert py-2 ' + (r.valid ? 'alert-success' : 'alert-danger') },
+      r.valid ? `${r.jumlah} baris siap disimpan.` + (nWarn ? ` ${nWarn} baris punya catatan (boleh tetap disimpan).` : '')
+        : `${nErr} dari ${r.jumlah} baris perlu diperbaiki. Betulkan di file, lalu pilih file lagi.`));
+    hasil.append(h('div', { class: 'table-responsive' }, h('table', { class: 'table table-sm table-bordered bulk-tbl' },
+      h('thead', null, h('tr', null, h('th', { text: 'Baris' }), h('th', { text: 'Nama asesi' }), h('th', { text: 'Hasil cek' }))),
+      h('tbody', null, r.baris.map(b => h('tr', null, h('td', { text: String(b.baris) }), h('td', { text: b.nama || '—' }),
+        h('td', null, !b.error.length && !b.peringatan.length ? h('span', { class: 'text-success', text: 'OK' }) : null,
+          b.error.map(x => h('div', { class: 'bulk-err' }, h('i', { class: 'fas fa-circle-xmark me-1' }), x)),
+          b.peringatan.map(x => h('div', { class: 'bulk-warn' }, h('i', { class: 'fas fa-triangle-exclamation me-1' }), x)))))))));
+    simpan.disabled = !r.valid;
+    simpan.lastChild.textContent = r.valid ? `Simpan ${r.jumlah} data` : 'Simpan';
+  };
+  file.addEventListener('change', async () => {
+    if (!file.files[0]) return;
+    hasil.textContent = ''; simpan.disabled = true;
+    hasil.append(h('div', { class: 'text-muted' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Membaca dan mengecek file…'));
+    try {
+      const raw = await readExcel(file.files[0]);
+      const spec = S.data.ASESI.bulk;
+      rows = raw.map(o => { const x = {}; Object.keys(o).forEach(k => { x[k.trim().toUpperCase()] = cellText(o[k]); }); return x; })
+        .map((x, k) => Object.assign(x, { _baris: (raw[k].__rowNum__ !== undefined ? raw[k].__rowNum__ : k + 1) + 1 }))
+        .filter(x => Object.keys(x).some(k => k !== '_baris' && x[k] !== ''))
+        .filter(x => !spec.every(b => String(b.contoh) === (x[b.kolom] || '')));   // baris contoh dilewati
+      if (!rows.length) throw new Error('Tidak ada data di file. Isi mulai baris 2 di sheet ASESI.');
+      const kurang = spec.filter(b => b.wajib && !(b.kolom in rows[0]));
+      if (kurang.length) throw new Error('Kolom tidak ditemukan: ' + kurang.map(b => b.kolom).join(', ') + '. Pakai file contoh.');
+      render(await api('bulk_asesi', { rows, simpan: false }));
+    } catch (e) { hasil.textContent = ''; hasil.append(h('div', { class: 'alert alert-danger py-2', text: e.message })); }
+  });
+  simpan.addEventListener('click', async () => {
+    simpan.disabled = true;
+    try {
+      const r = await api('bulk_asesi', { rows, simpan: true });
+      if (!r.valid) { render(r); return; }
+      bootstrap.Modal.getOrCreateInstance(m).hide();
+      toast(`${r.disimpan} asesi ditambahkan (NOMOR ${r.nomor_awal}–${r.nomor_awal + r.disimpan - 1})`);
+      dropRelated();
+      await viewSheet(S.view, true);
+    } catch (e) { toast(e.message, 'danger'); simpan.disabled = false; }
+  });
+  foot.append(h('button', { class: 'btn btn-light', type: 'button', 'data-bs-dismiss': 'modal' }, 'Tutup'), simpan);
+  bootstrap.Modal.getOrCreateInstance(m).show();
+}
+
+// ---------- impor tanggal lahir (superadmin) ----------
+
+// ---------- riwayat ----------
+async function viewLog(action, title) {
+  const main = $('main');
+  main.textContent = '';
+  main.append(h('h4', { class: 'fw-bold mb-3' }, h('i', { class: 'fas ' + (action === 'log' ? 'fa-clock-rotate-left' : 'fa-door-open') + ' me-2', style: 'color:var(--navy)' }), title));
+  const box = h('div', { class: 'card-x p-3' }, h('div', { class: 'text-muted', text: 'Memuat…' }));
+  main.append(box);
+  try {
+    const d = await api(action, { limit: 500 });
+    box.textContent = '';
+    const I = n => d.headers.indexOf(n);
+    const login = action === 'login_log';
+    const fUser = login ? I('USERNAME') : I('OLEH');
+    const fJenis = login ? I('HASIL') : I('SHEET');
+    const uniq = i => [...new Set(d.rows.map(r => String(r[i] || '')).filter(Boolean))].sort();
+    const st = { q: '', u: [], j: [] };
+    const q = h('input', { class: 'form-control f-search', placeholder: 'Cari…', oninput: e => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
+    const opsi = (col, base, teks) => { const cnt = {}; base.forEach(r => { const v = String(r[col] || ''); cnt[v] = (cnt[v] || 0) + 1; });
+      return uniq(col).map(v => ({ v, t: teks ? teks(v) : v, n: cnt[v] || 0 })); };
+    const lolos = skip => d.rows.filter(r => (skip === 'u' || !st.u.length || st.u.includes(String(r[fUser]))) &&
+      (skip === 'j' || !st.j.length || st.j.includes(String(r[fJenis]))) && (!st.q || r.join(' ').toLowerCase().includes(st.q)));
+    const selJ = msel(login ? 'Hasil' : 'Jenis data', () => opsi(fJenis, lolos('j'), login ? null : v => LABEL[v] || judulKata(v)), () => st.j, v => { st.j = v; draw(); });
+    const selU = msel('User', () => opsi(fUser, lolos('u')), () => st.u, v => { st.u = v; draw(); });
+    const count = h('div', { class: 'small text-muted mb-2' });
+    const tbl = h('table', { class: 'table table-sm log-tbl mb-0' });
+    const warna = { BERHASIL: 'success', GAGAL: 'danger', TERKUNCI: 'danger', DITOLAK: 'warning', SETUP: 'primary', 'GANTI PASSWORD': 'info', 'RESET PASSWORD': 'info' };
+    const draw = () => {
+      const rows = lolos('');
+      selJ.refresh(); selU.refresh();
+      count.textContent = `${rows.length.toLocaleString('id-ID')} catatan`;
+      tbl.textContent = '';
+      if (login) {
+        tbl.append(h('thead', null, h('tr', null, h('th', { text: 'Waktu' }), h('th', { text: 'User' }), h('th', { text: 'Hasil' }), h('th', { class: 'd-none d-md-table-cell', text: 'Keterangan' }))));
+        tbl.append(h('tbody', null, rows.map(r => {
+          const w = waktu(r[I('WAKTU')]), hs = String(r[I('HASIL')] || ''), ket = String(r[I('KETERANGAN')] || '');
+          return h('tr', null,
+            h('td', { class: 'text-nowrap' }, w.tgl, h('div', { class: 'sub', text: w.jam })),
+            h('td', { class: 'fw-medium', text: r[I('USERNAME')] }),
+            h('td', null, h('span', { class: 'badge text-bg-' + (warna[hs] || 'secondary'), text: hs }), ket ? h('div', { class: 'sub d-md-none mt-1', text: ket }) : null),
+            h('td', { class: 'd-none d-md-table-cell', text: ket }));
+        })));
+      } else {
+        tbl.append(h('thead', null, h('tr', null, h('th', { text: 'Waktu' }), h('th', { class: 'd-none d-md-table-cell', text: 'User' }),
+          h('th', { text: 'Perubahan' }), h('th', { class: 'd-none d-md-table-cell', text: 'Keterangan' }))));
+        tbl.append(h('tbody', null, rows.map(r => {
+          const w = waktu(r[I('WAKTU')]), lama = String(r[I('NILAI LAMA')] ?? ''), baru = String(r[I('NILAI BARU')] ?? ''), kol = String(r[I('KOLOM')] || '');
+          const jenis = LABEL[r[I('SHEET')]] || judulKata(r[I('SHEET')]);
+          return h('tr', null,
+            h('td', { class: 'text-nowrap' }, w.tgl, h('div', { class: 'sub', text: w.jam }), h('div', { class: 'sub d-md-none fw-semibold', text: r[I('OLEH')] })),
+            h('td', { class: 'd-none d-md-table-cell fw-medium', text: r[I('OLEH')] }),
+            h('td', null,
+              h('div', { class: 'fw-semibold', text: jenis + (kol ? ' · ' + judulKata(kol) : '') }),
+              h('div', { class: 'sub', text: (r[I('NOMOR / ID')] ? 'ID ' + r[I('NOMOR / ID')] : '') }),
+              (lama || baru) ? h('div', { class: 'chg' }, h('span', { class: 'old', text: lama || '(kosong)' }), ' → ', h('span', { class: 'new', text: baru || '(kosong)' })) : null,
+              r[I('ALASAN')] ? h('div', { class: 'sub d-md-none', text: r[I('ALASAN')] }) : null),
+            h('td', { class: 'd-none d-md-table-cell sub', text: r[I('ALASAN')] }));
+        })));
+      }
+      if (!rows.length) tbl.append(h('tbody', null, h('tr', null, h('td', { colspan: 4, class: 'text-center text-muted py-4', text: 'Tidak ada catatan' }))));
+    };
+    const reset = h('button', { class: 'btn btn-outline-secondary f-reset', type: 'button', onclick: () => { st.q = ''; st.u = []; st.j = []; q.value = ''; draw(); } },
+      h('i', { class: 'fas fa-filter-circle-xmark me-1' }), 'Reset');
+    box.append(h('div', { class: 'd-flex flex-wrap gap-2 mb-2 search-row' }, q, selJ, selU, reset), count, h('div', { class: 'table-responsive' }, tbl));
+    draw();
+  } catch (e) { box.textContent = ''; box.append(h('div', { class: 'alert alert-danger', text: e.message })); }
+}
+
+// ---------- akun user (SUPERADMIN) ----------
+async function viewUsers() {
+  const main = $('main');
+  main.textContent = '';
+  main.append(h('div', { class: 'd-flex align-items-center gap-2 mb-3' },
+    h('h4', { class: 'fw-bold mb-0' }, h('i', { class: 'fas fa-users-gear me-2', style: 'color:var(--navy)' }), 'Akun User'),
+    h('button', { class: 'btn btn-gold ms-auto', type: 'button', onclick: () => openUser(null) }, h('i', { class: 'fas fa-user-plus me-1' }), 'Tambah user')));
+  const box = h('div', { class: 'card-x p-3' }, h('div', { class: 'text-muted', text: 'Memuat…' }));
+  main.append(box,
+    h('div', { class: 'small text-muted mt-2' }, 'SUPERADMIN: semua akses termasuk kelola akun dan hapus data. EDITOR: tambah dan ubah data. VIEWER: lihat data dan unduh report, tanpa NIP/NO SPT/link Drive.'));
+  try {
+    S.users = await api('users_list');
+    box.textContent = '';
+    const tbl = h('table', { class: 'table table-hover data mb-0' });
+    tbl.append(h('thead', null, h('tr', null, ['Username', 'Nama', 'Email', 'Peran', 'Aktif', 'Login terakhir', 'Status'].map(x => h('th', { text: x })))));
+    tbl.append(h('tbody', null, S.users.map(u => h('tr', { onclick: () => openUser(u) },
+      h('td', { class: 'fw-medium', text: u.username }), h('td', { text: u.nama }), h('td', { text: u.email }),
+      h('td', null, h('span', { class: 'badge text-bg-' + ({ SUPERADMIN: 'primary', EDITOR: 'info', VIEWER: 'secondary' }[u.peran] || 'light'), text: u.peran })),
+      h('td', null, stBadge(u.aktif ? 'YA' : 'TIDAK')),
+      h('td', { text: u.loginTerakhir ? waktuStr(u.loginTerakhir) : '—' }),
+      h('td', null, u.terkunciSampai ? h('span', { class: 'badge text-bg-danger', text: 'Terkunci s.d. ' + u.terkunciSampai.slice(11) }) :
+        u.wajibGanti ? h('span', { class: 'badge text-bg-warning', text: 'Belum ganti password' }) : h('span', { class: 'text-muted', text: 'Normal' }))))));
+    const warnaPeran = { SUPERADMIN: 'primary', EDITOR: 'info', VIEWER: 'secondary' };
+    const list = h('div', { class: 'u-list d-md-none' }, S.users.map(u => h('div', { class: 'u-item', role: 'button', onclick: () => openUser(u) },
+      h('div', { class: 'd-flex justify-content-between align-items-center gap-2' }, h('span', { class: 'fw-semibold', text: u.username }),
+        h('span', { class: 'badge text-bg-' + (warnaPeran[u.peran] || 'light'), text: u.peran })),
+      h('div', { class: 'small', text: u.nama || '' }),
+      u.email ? h('div', { class: 'small text-muted text-break', text: u.email }) : null,
+      h('div', { class: 'd-flex justify-content-between align-items-center gap-2 mt-1' },
+        h('span', { class: 'small text-muted', text: 'Login terakhir ' + (u.loginTerakhir ? waktuStr(u.loginTerakhir) : '—') }),
+        !u.aktif ? h('span', { class: 'badge text-bg-secondary', text: 'Tidak aktif' })
+          : u.terkunciSampai ? h('span', { class: 'badge text-bg-danger', text: 'Terkunci' })
+          : u.wajibGanti ? h('span', { class: 'badge text-bg-warning', text: 'Belum ganti password' })
+          : h('span', { class: 'badge text-bg-success', text: 'Aktif' })))));
+    box.append(h('div', { class: 'table-wrap d-none d-md-block' }, tbl), list);
+  } catch (e) { box.textContent = ''; box.append(h('div', { class: 'alert alert-danger', text: e.message })); }
+}
+function openUser(u) {
+  S.editUser = u;
+  $('mu-title').textContent = u ? 'Ubah akun ' + u.username : 'Tambah user';
+  $('mu-user').value = u ? u.username : '';
+  $('mu-user').disabled = !!u;
+  $('mu-nama').value = u ? u.nama : '';
+  $('mu-email').value = u ? u.email : '';
+  $('mu-peran').value = u ? u.peran : 'EDITOR';
+  $('mu-aktif').value = u && !u.aktif ? 'TIDAK' : 'YA';
+  $('mu-help').textContent = u ? '' : 'Password sementara dibuat otomatis setelah disimpan. User wajib menggantinya saat login pertama.';
+  const ex = $('mu-extra');
+  ex.textContent = '';
+  if (u) {
+    ex.append(h('button', { type: 'button', class: 'btn btn-outline-secondary btn-sm', onclick: () => resetUser(u) }, h('i', { class: 'fas fa-key me-1' }), 'Reset password'));
+    if (u.terkunciSampai) ex.append(h('button', { type: 'button', class: 'btn btn-outline-secondary btn-sm', onclick: () => unlockUser(u) }, h('i', { class: 'fas fa-lock-open me-1' }), 'Buka kunci'));
+    if (u.username !== S.user.username) ex.append(h('button', { type: 'button', class: 'btn btn-outline-danger btn-sm', onclick: () => askDeleteUser(u) }, h('i', { class: 'fas fa-trash' })));
+  }
+  bootstrap.Modal.getOrCreateInstance($('m-user')).show();
+}
+function showTemp(username, pw) {
+  $('mt-user').textContent = username;
+  $('mt-pw').textContent = pw;
+  bootstrap.Modal.getOrCreateInstance($('m-temp')).show();
+}
+async function saveUser() {
+  const u = S.editUser;
+  const username = $('mu-user').value.trim().toLowerCase();
+  const body = { baru: !u, username: u ? u.username : username, nama: $('mu-nama').value.trim(), email: $('mu-email').value.trim(),
+    peran: $('mu-peran').value, aktif: $('mu-aktif').value };
+  if (!u && !/^[a-z0-9._-]{3,30}$/.test(username)) { toast('Username 3–30 karakter: huruf kecil, angka, titik, minus, garis bawah.', 'danger'); return; }
+  if (!body.nama) { toast('Nama wajib diisi', 'danger'); return; }
+  $('mu-save').disabled = true;
+  try {
+    let pw = null;
+    if (!u) { pw = tempPassword(); body.pre = await prehash(username, pw); }
+    await api('users_save', body);
+    bootstrap.Modal.getOrCreateInstance($('m-user')).hide();
+    toast(u ? 'Akun disimpan' : 'User ditambahkan');
+    if (pw) showTemp(username, pw);
+    viewUsers();
+  } catch (e) { toast(e.message, 'danger'); }
+  finally { $('mu-save').disabled = false; }
+}
+async function resetUser(u) {
+  try {
+    const pw = tempPassword();
+    await api('users_reset', { username: u.username, pre: await prehash(u.username, pw) });
+    bootstrap.Modal.getOrCreateInstance($('m-user')).hide();
+    showTemp(u.username, pw);
+    viewUsers();
+  } catch (e) { toast(e.message, 'danger'); }
+}
+async function unlockUser(u) {
+  try {
+    await api('users_unlock', { username: u.username });
+    bootstrap.Modal.getOrCreateInstance($('m-user')).hide();
+    toast('Kunci akun dibuka');
+    viewUsers();
+  } catch (e) { toast(e.message, 'danger'); }
+}
+function askDeleteUser(u) {
+  S.editing = { user: u };
+  $('md-body').textContent = '';
+  $('md-body').append(h('p', null, 'Akun ini akan dihapus dan tidak bisa login lagi:'),
+    h('p', { class: 'fw-semibold mb-1', text: u.username + ' (' + u.nama + ')' }),
+    h('p', { class: 'small text-muted mb-0', text: 'Kalau hanya ingin menonaktifkan sementara, ubah Aktif menjadi TIDAK.' }));
+  bootstrap.Modal.getOrCreateInstance($('m-user')).hide();
+  bootstrap.Modal.getOrCreateInstance($('m-del')).show();
+}
+
+// ---------- mulai ----------
+$('mf-save').addEventListener('click', saveForm);
+$('mf-del').addEventListener('click', askDelete);
+$('md-ok').addEventListener('click', doDelete);
+$('m-form').addEventListener('hidden.bs.modal', () => setKotor(false));
+$('btn-logout').addEventListener('click', () => logout(''));
+$('btn-pass').addEventListener('click', () => showChange(false));
+$('f-login').addEventListener('submit', doLogin);
+$('f-change').addEventListener('submit', doChange);
+$('f-setup').addEventListener('submit', doSetup);
+$('s-cancel').addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.pathname); showLogin(''); });
+$('c-cancel').addEventListener('click', e => { e.preventDefault(); $('login').classList.add('hidden'); $('app').classList.remove('hidden'); });
+$('mu-save').addEventListener('click', saveUser);
+$('mt-copy').addEventListener('click', () => navigator.clipboard.writeText($('mt-pw').textContent).then(() => toast('Disalin')));
+document.querySelectorAll('.pw-eye').forEach(b => b.addEventListener('click', () => {
+  const i = b.parentElement.querySelector('input');
+  i.type = i.type === 'password' ? 'text' : 'password';
+}));
+$('btn-menu').addEventListener('click', () => $('side').classList.toggle('open'));
+(function init() {
+  const ses = sessionStorage.getItem('lspbm_sesi');
+  if (ses) { S.session = ses; $('login').classList.add('hidden'); start(); }
+  else showLogin();
+  // Pemulihan superadmin: tidak ada tombolnya. Buka admin.html#pulihkan setelah menjalankan bukaSetupUlang().
+  if (!ses && location.hash === '#pulihkan') loginForm('f-setup');
+  window.addEventListener('hashchange', () => { if (!S.session && location.hash === '#pulihkan') loginForm('f-setup'); });
+})();
+</script>
+</body>
+</html>

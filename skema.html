@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skema Sertifikasi - LSP Bank Mandiri</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --mandiri-blue: #003D79;
+            --mandiri-gold: #F2A900;
+            --bg-light: #F8F9FA;
+            --text-dark: #212529;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #ffffff;
+            color: var(--text-dark);
+        }
+
+        /* ==================== 1. RESPONSIVE BANNER SUB-HERO ==================== */
+        .skema-banner {
+            background: linear-gradient(rgba(0, 61, 121, 0.88), rgba(0, 61, 121, 0.88)), 
+                        url('https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=2070') center/cover no-repeat;
+            padding: 45px 20px;
+            color: #ffffff;
+            text-align: center;
+        }
+        .skema-banner h2 { 
+            font-weight: 700; 
+            font-size: 1.8rem; 
+            margin-bottom: 8px; 
+        }
+        .skema-banner p { 
+            color: #d1e1f1; 
+            font-size: 0.95rem; 
+            margin-bottom: 0;
+        }
+
+        @media (min-width: 768px) {
+            .skema-banner { padding: 80px 0; }
+            .skema-banner h2 { font-size: 2.5rem; }
+            .skema-banner p { font-size: 1.1rem; }
+        }
+
+        /* ==================== 2. CONTROLLABLE SECTION SPACING ==================== */
+        .section-padding {
+            padding: 40px 0;
+        }
+        @media (min-width: 768px) {
+            .section-padding { padding: 60px 0; }
+        }
+
+        /* ==================== 3. MODULAR SKEMA CARD COMPONENTS ==================== */
+        .skema-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background-color: #ffffff;
+            transition: all 0.3s ease;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        .skema-card:hover {
+            border-color: var(--mandiri-blue);
+            box-shadow: 0 10px 25px rgba(0, 61, 121, 0.08);
+            transform: translateY(-5px);
+        }
+        .skema-icon-box {
+            width: 52px;
+            height: 52px;
+            background-color: rgba(0, 61, 121, 0.06);
+            color: var(--mandiri-blue);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            margin-bottom: 16px;
+            transition: all 0.3s ease;
+        }
+        .skema-card:hover .skema-icon-box {
+            background-color: var(--mandiri-blue);
+            color: var(--mandiri-gold);
+        }
+        
+        .skema-code {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--mandiri-gold);
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        
+        .skema-title {
+            color: var(--mandiri-blue);
+            font-weight: 700;
+            font-size: 1.15rem;
+            margin-bottom: 10px;
+        }
+        .skema-desc {
+            color: #6c757d;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            text-align: left;
+        }
+        @media (min-width: 768px) {
+            .skema-desc { text-align: justify; }
+        }
+        
+        /* TOMBOL INSIDE CARD BOUNDARIES */
+        .btn-skema-action {
+            margin-top: auto;
+            border: 1px solid var(--mandiri-blue);
+            color: var(--mandiri-blue);
+            background: transparent;
+            font-weight: 600;
+            font-size: 0.85rem;
+            border-radius: 8px;
+            padding: 10px 16px;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .skema-card:hover .btn-skema-action {
+            background-color: var(--mandiri-blue);
+            color: #ffffff;
+        }
+
+        /* ==================== FILTER PANEL (sesuai mockup) ==================== */
+        .filter-panel {
+            background: #ffffff;
+            border-radius: 18px;
+            box-shadow: 0 16px 40px rgba(6, 42, 82, 0.10);
+            padding: 18px;
+            margin-top: -40px;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+        }
+        .filter-search {
+            flex: 1 1 300px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 50px;
+            padding: 0 16px;
+            border: 1.5px solid #CBD6E3;
+            border-radius: 12px;
+            color: #4F5F76;
+            margin: 0;
+        }
+        .filter-search:focus-within { border-color: var(--mandiri-blue); }
+        .filter-search input {
+            flex: 1;
+            border: 0;
+            outline: none;
+            font-size: 0.92rem;
+            background: transparent;
+            min-width: 0;
+        }
+        .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .filter-chip {
+            min-height: 42px;
+            padding: 0 16px;
+            border-radius: 999px;
+            border: 1.5px solid #CBD6E3;
+            background: #ffffff;
+            color: #33445C;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .filter-chip:hover { border-color: var(--mandiri-blue); color: var(--mandiri-blue); }
+        .filter-chip.active { background: var(--mandiri-blue); border-color: var(--mandiri-blue); color: #ffffff; }
+        .filter-chip .chip-count { opacity: 0.7; font-weight: 500; margin-left: 4px; }
+        .filter-summary { font-size: 0.88rem; color: #4F5F76; margin-top: 22px; }
+    </style>
+</head>
+<body>
+
+    
+<style>
+    /* ==================== MENU UTAMA (sesuai mockup) ==================== */
+    .lsp-nav .lsp-nav-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px !important;
+        border-radius: 10px;
+        color: #4F5F76 !important;
+        font-weight: 500;
+        font-size: 0.95rem;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .lsp-nav .lsp-nav-link:hover { color: #003D79 !important; background-color: #F3F7FC; }
+    .lsp-nav .lsp-nav-link.active {
+        color: #003D79 !important;
+        font-weight: 700;
+        background-color: #EAF1FA;
+        box-shadow: inset 0 -3px 0 #F2A900;
+    }
+    .lsp-nav-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 22px;
+        border-radius: 999px;
+        background-color: #003D79;
+        color: #ffffff !important;
+        font-weight: 600;
+        font-size: 0.92rem;
+        text-decoration: none;
+        transition: background-color 0.2s ease;
+    }
+    .lsp-nav-cta:hover { background-color: #002A55; }
+    @media (max-width: 991.98px) {
+        .lsp-nav .lsp-nav-link { display: flex; width: 100%; }
+        .lsp-nav-cta { width: 100%; justify-content: center; }
+    }
+</style>
+
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top py-3">
+    <div class="container">
+        
+        <a class="navbar-brand d-flex align-items-center" href="index.html">
+            <img src="logo/logo_lspbm.png" alt="Logo LSP Bank Mandiri" style="height: 85px; width: auto; object-fit: contain;">
+        </a>
+
+        <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+                        <ul class="navbar-nav ms-auto align-items-lg-center gap-1 lsp-nav">
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="index.html">Beranda</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="profil.html">Profil</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link active" href="skema.html" aria-current="page">Skema</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="tuk.html">TUK</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="asesor.html">Asesor</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="jadwal.html">Jadwal</a>
+                </li>
+                                <li class="nav-item">
+                    <a class="nav-link lsp-nav-link" href="status.html">Sertifikat</a>
+                </li>
+                                <li class="nav-item ms-lg-3 mt-2 mt-lg-0">
+                    <a href="https://wa.me/6281398384500" target="_blank" rel="noopener" class="lsp-nav-cta">
+                        <i class="far fa-comment"></i> Hubungi Admin
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+    </div>
+</nav>
+    <div class="skema-banner">
+        <div class="container px-2">
+            <h2>Skema Sertifikasi Kompetensi</h2>
+            <p>Daftar standardisasi skema kompetensi berlisensi BNSP</p>
+        </div>
+    </div>
+
+        <div class="container px-3 px-md-4">
+        <div class="filter-panel">
+            <label class="filter-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="skemaSearch" placeholder="Cari nama, jenis atau kode skema..." aria-label="Cari skema" oninput="skemaApplyFilter()">
+            </label>
+            <div class="filter-chips" role="group" aria-label="Filter jenis skema" id="skemaChips">
+                <button type="button" class="filter-chip active" data-value="Semua" aria-pressed="true">Semua<span class="chip-count">0</span></button>
+                                <button type="button" class="filter-chip" data-value="KKNI" aria-pressed="false">KKNI<span class="chip-count">0</span></button>
+                                <button type="button" class="filter-chip" data-value="OKUPASI" aria-pressed="false">OKUPASI<span class="chip-count">0</span></button>
+                                <button type="button" class="filter-chip" data-value="KLASTER" aria-pressed="false">KLASTER<span class="chip-count">0</span></button>
+                            </div>
+        </div>
+        <div class="filter-summary">Menampilkan <strong id="skemaCount">0</strong> skema</div>
+        <div id="noResultFeedback" class="alert alert-light text-center border mt-3 d-none" style="border-radius: 10px;">
+            <i class="fas fa-search text-muted me-2"></i> Skema atau kode yang Anda cari tidak dapat ditemukan.
+        </div>
+    </div>
+
+    <section class="container" style="padding-top: 20px; padding-bottom: 60px;">
+        <div class="row g-3 g-md-4 px-2" id="skemaGridWrapper">
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                        
+
+            
+                    </div>
+    </section>
+
+    
+<footer class="footer-section" style="background-color: #002d59; color: #ffffff; padding: 60px 0 20px; font-size: 0.9rem; border-top: 4px solid #F2A900;">
+    <div class="container">
+        <div class="row g-4">
+            
+
+            
+            <div class="col-md-4 col-sm-12" style="text-align: center;">
+                <h4 style="font-size: 1.05rem; font-weight: 600; text-transform: uppercase; margin-bottom: 22px; color: #F2A900; letter-spacing: 0.5px;">
+                    <i class="fas fa-headset me-2"></i>Kontak &amp; Jam Kerja
+                </h4>
+                <p style="color: #cbd5e1; line-height: 1.7; margin-bottom: 10px;">
+                    <i class='style="width:' color:></i> lsp.bankmandiri@gmail.com
+                </p>
+                <p style="color: #cbd5e1; line-height: 1.7; margin-bottom: 10px;">
+                    <i class='style="width:' color:></i> 0813-9838-4500 (WhatsApp)
+                </p>
+                <p style="color: #cbd5e1; line-height: 1.7; margin-bottom: 0;">
+                    <i class='style="width:' color:></i> Senin - Jumat:<br>
+                    <span style="display:" inline-block font-size: color:>08.00 - 17.00 WIB</span>
+                </p>
+            </div>
+
+
+            <div class="col-md-4 col-sm-12" style="text-align: center;">
+                <h4 style="font-size: 1.05rem; font-weight: 600; text-transform: uppercase; margin-bottom: 22px; color: #F2A900; letter-spacing: 0.5px;">
+                    <i class="fas fa-building me-2"></i>Alamat Utama
+                </h4>
+                <p style="color: #cbd5e1; line-height: 1.7; margin-bottom: 0; text-align: justify;">
+                    Menara Mandiri Lantai 5, Jl. Daan Mogot No. 3, Wijayakusuma, Grogol Petamburan, Jakarta Barat, 11460, Indonesia
+                </p>
+            </div>
+
+
+            
+            <div class="col-md-4 col-sm-12" style="text-align: center;">
+                <h4 style="font-size: 1.05rem; font-weight: 600; text-transform: uppercase; margin-bottom: 10px; color: #F2A900; letter-spacing: 0.5px;">
+                    <i class="fas fa-shield-alt me-2"></i>Lisensi<br>
+                
+                <div style="margin-bottom: 20px; display: block;">
+                    <img src="logo/logo_bnsp.png" alt="Badan Nasional Sertifikasi Profesi" style="width: auto; max-width: 240px; height: 60px; object-fit: contain;">
+                </div>
+
+                </h4><p style="padding-left: 8px; color: #cbd5e1; line-height: 1; margin-bottom: 10px;">
+                    BNSP-LSP-2446-ID
+                </p>
+            </div>    
+        </div>
+        
+        <div class="copyright" style="text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 20px; margin-top: 40px; font-size: 0.8rem; color: #94a3b8;">
+            &copy; 2026 Lembaga Sertifikasi Profesi (LSP) Bank Mandiri.
+            <br>M. Achsanul Muchlis Al-Risqi
+        </div>
+        
+    </div>
+</footer>
+    <script>
+    // Filter gabungan: kata kunci + chip kategori
+    let skemaAktif = "Semua";
+    function skemaApplyFilter() {
+        const q = document.getElementById("skemaSearch").value.toLowerCase().trim();
+        const items = document.getElementsByClassName("search-target-item");
+        let n = 0;
+        for (let i = 0; i < items.length; i++) {
+            const okChip = skemaAktif === "Semua" || items[i].dataset.filter === skemaAktif;
+            const okText = q === "" || items[i].innerText.toLowerCase().includes(q);
+            items[i].classList.toggle("d-none", !(okChip && okText));
+            if (okChip && okText) n++;
+        }
+        document.getElementById("skemaCount").textContent = n;
+        document.getElementById("noResultFeedback").classList.toggle("d-none", n !== 0);
+    }
+    document.querySelectorAll("#skemaChips .filter-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll("#skemaChips .filter-chip").forEach(function (b) {
+                b.classList.remove("active"); b.setAttribute("aria-pressed", "false");
+            });
+            btn.classList.add("active"); btn.setAttribute("aria-pressed", "true");
+            skemaAktif = btn.dataset.value;
+            skemaApplyFilter();
+        });
+    });
+    skemaApplyFilter();
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/data-sheet.js"></script>
+</body>
+</html>
