@@ -1863,7 +1863,7 @@ function dokDaftar(box) {
   const kosong = Object.keys(DOK_PERAN).filter(p => !D.init.pejabat.some(x => x.PERAN.includes(p)));
   if (kosong.length) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }),
     `Belum ada pejabat untuk: ${kosong.map(p => DOK_PERAN[p]).join(', ')}. ` + (isSuper() ? 'Isi dulu di tab Pejabat & tanda tangan.' : 'Minta Superadmin mengisinya.')));
-  box.append(h('div', { class: 'd-flex mb-3' }, h('button', { class: 'btn btn-gold ms-auto', type: 'button', onclick: () => dokBaru() }, h('i', { class: 'fas fa-plus me-1' }), 'Kegiatan baru')));
+  box.append(h('div', { class: 'd-flex flex-wrap justify-content-end gap-2 mb-3' }, h('button', { class: 'btn btn-outline-primary', type: 'button', onclick: () => dokUploadKegiatan() }, h('i', { class: 'fas fa-file-arrow-up me-1' }), 'Upload Excel'), h('button', { class: 'btn btn-gold', type: 'button', onclick: () => dokBaru() }, h('i', { class: 'fas fa-plus me-1' }), 'Kegiatan baru')));
   const body = list.map(k => h('tr', null,
     h('td', { 'data-label': 'Kegiatan' }, h('span', { class: 'fw-semibold', text: dokJudul(k) }), h('div', { class: 'small text-muted', text: [k.PENGALAMAN ? 'Asesi ' + DOK_ALAMI[k.PENGALAMAN].toLowerCase() : '', k['NAMA TUK'] ? 'TUK ' + k['NAMA TUK'] : ''].filter(Boolean).join(' · ') })),
     h('td', { 'data-label': 'Tanggal uji', text: tglGabung(k.ringkas.tanggal) || '—' }),
@@ -1890,7 +1890,7 @@ function dokTanya(judul, tombol, ket, jalan) {
   jd.textContent = judul; ok.textContent = tombol;
   m.addEventListener('hidden.bs.modal', () => { jd.textContent = lama[0]; ok.replaceChildren(...lama[1]); }, { once: true });
 }
-function dokBaru(dari) {
+function dokKegiatanBaru(dari) {
   const akhir = dari || D.init.kegiatan.slice().sort((a, b) => (b.DIUBAH || '').localeCompare(a.DIUBAH || ''))[0] || {};
   const satu = p => { const x = D.init.pejabat.filter(y => y.PERAN.includes(p)); return x.length === 1 ? x[0].ID : ''; };
   const ada = id => pejabat(id) ? id : '';
@@ -1904,7 +1904,10 @@ function dokBaru(dari) {
   if (!k.RUANG.length) k.RUANG.push({ ruang: '', lokasi: (D.init.lokasi[0] || {})['NAMA LOKASI'] || '' });
   // 04 dan 05 awalnya tanpa tanda tangan: centang dan hasilnya belum diisi verifikator.
   DOK_DAFTAR.forEach(d => { k.DOKUMEN[d.n] = { no: '', tgl: '', ttd: '' }; });
-  D.keg = k; D.sesi = [dokSesiBaru()]; D.step = 1; D.kotor = false; D.ttd = {}; D.pilih = DOK_DAFTAR.map(x => x.n);
+  return k;
+}
+function dokBaru(dari) {
+  D.keg = dokKegiatanBaru(dari); D.sesi = [dokSesiBaru()]; D.step = 1; D.kotor = false; D.ttd = {}; D.pilih = DOK_DAFTAR.map(x => x.n);
   viewDok();
 }
 const dokBarisBaru = () => ({ ruang: '', met: '', nip: '', nama: '' });
@@ -2086,7 +2089,7 @@ function dokCek() {
   k.RUANG.forEach((r, i) => { if (!r.ruang) tambah(`Ruang ${i + 1}: nama belum diisi`); else if (!dipakai.has(r.ruang)) tambah(`Ruang ${r.ruang} belum dipakai di jadwal`); if (!D.init.lokasi.some(l => l['NAMA LOKASI'] === r.lokasi)) tambah(`Ruang ${r.ruang || i + 1}: lokasi belum dipilih`); });
   if (!verif) tambah('Tanggal verifikasi TUK belum diisi');
   [['KETUA', 'Ketua LSP'], ['KEPALA TUK', 'Kepala TUK'], ['VERIFIKATOR', 'Verifikator'], ['PENYETUJU 1', 'Penyetuju surat 02']].forEach(([c, t]) => { if (!pejabat(k[c])) tambah(t + ' belum dipilih'); });
-  if (pejabat(k.VERIFIKATOR) && !pejabat(k.VERIFIKATOR).MET) tambah('No. MET verifikator belum diisi (dipakai di surat 03)');
+  if (pejabat(k.VERIFIKATOR) && !pejabat(k.VERIFIKATOR).MET) tambah('No. MET verifikator belum diisi. Surat 03 kosong di bagian itu, dan di 04 dan 05 tertulis "Asesor"');
   if (!k['BEBAN ANGGARAN']) tambah('Beban anggaran kosong: kalimat anggaran di surat 01 tidak ditampilkan');
   return o;
 }
@@ -2175,23 +2178,49 @@ function dokBacaJam(v) {
   const x = t.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?( WIB)?$/);
   return x && +x[1] < 24 && +x[2] < 60 ? x[1].padStart(2, '0') + ':' + x[2] : null;
 }
+const dokHariLagi = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+// nama asesor yang kembar ditulis dengan MET supaya tidak tertukar
+const dokTulisAsesor = daftar => m => { const A = D.init.asesor; return daftar.filter(x => dokNorm(A[x].n) === dokNorm(A[m].n)).length > 1 ? m : A[m].n; };
+function dokLembar(wb, nama, aoa, lebar) {
+  const ws = {};
+  aoa.forEach((b, r) => b.forEach((v, c) => { ws[XLSX.utils.encode_cell({ r, c })] = v && typeof v === 'object' ? v : { t: 's', v: String(v === null || v === undefined ? '' : v) }; }));
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: Math.max(...aoa.map(b => b.length)) - 1 } });
+  ws['!cols'] = lebar.map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, nama);
+}
+function dokLembarJadwal(wb, ruang, asesor, uji) {
+  const T = v => ({ t: 's', v: String(v), z: '@' }), N = (v, z) => ({ t: 'n', v, z }), st = dokHariLagi(7) < uji ? dokHariLagi(7) : uji;
+  dokLembar(wb, 'JADWAL', [DOK_KOLOM.map(x => x[0])].concat([[1, 510, 570, 0], [1, 510, 570, 1], [2, 570, 630, 2], [2, 570, 630, 3]].map(([s, a, b, i]) => { const r = ruang[i % ruang.length];
+    return [N(s, '0'), N(dokSerial(uji), 'dd/mm/yyyy'), N(a / 1440, 'hh:mm'), N(b / 1440, 'hh:mm'), T('00' + s), N(dokSerial(st), 'dd/mm/yyyy'), T(r.ruang), T(r.lokasi), T(asesor.length ? asesor[i % asesor.length] : ''), T('000000000' + (i + 1)), T('Contoh Asesi ' + (i + 1))]; })), DOK_KOLOM.map(x => x[1]));
+}
+// Menambah dropdown dan format kolom kosong (NIP sebagai teks). Tanpa ini file tetap bisa dipakai.
+// lembar: { nomor sheet: { gaya: jumlah kolom yang formatnya mengikuti baris 2, dv: [[sel, sheet daftar, kolom, jumlah]] atau [[sel, '"a,b"']] } }
+async function dokPasangPilihan(wb, lembar) {
+  const data = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  try {
+    if (!window.JSZip) await dokSkrip(...DOK_JSZIP);
+    const zip = await JSZip.loadAsync(data);
+    for (const [n, o] of Object.entries(lembar)) {
+      const f = `xl/worksheets/sheet${n}.xml`; let x = await zip.file(f).async('string');
+      const gaya = Array.from({ length: o.gaya || 0 }, (_, c) => (x.match(new RegExp(`<c r="${XLSX.utils.encode_col(c)}2"[^>]*? s="(\\d+)"`)) || [])[1]);
+      x = x.replace(/<col min="(\d+)"/g, (y, k) => gaya[k - 1] ? `<col style="${gaya[k - 1]}" min="${k}"` : y);
+      const dv = o.dv.filter(y => y.length === 2 || y[3]);
+      if (dv.length) x = x.replace('</sheetData>', () => `</sheetData><dataValidations count="${dv.length}">${dv.map(([sel, s, c, jml]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${sel}"><formula1>${c ? `'${s}'!$${c}$2:$${c}$${jml + 1}` : s}</formula1></dataValidation>`).join('')}</dataValidations>`);
+      zip.file(f, x);
+    }
+    return await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  } catch (e) { console.warn('Pilihan di file contoh tidak dipasang', e); return data; }
+}
+function dokKirimFile(data, nama) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: nama });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 async function dokContohJadwal() {
   const k = D.keg, A = D.init.asesor, asesor = dokAsesorSkema(k['KODE SKEMA LSP']), aktif = asesor.filter(m => String(A[m].st).toUpperCase() !== 'EXPIRED');
-  const ruang = k.RUANG.filter(r => r.ruang), lokasi = D.init.lokasi.map(l => l['NAMA LOKASI']);
-  // nama asesor yang kembar ditulis dengan MET supaya tidak tertukar
-  const tulis = m => asesor.filter(x => dokNorm(A[x].n) === dokNorm(A[m].n)).length > 1 ? m : A[m].n;
-  const besok = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-  const uji = (D.sesi.find(s => s.tanggal) || {}).tanggal || besok(14), nR = i => ruang.length ? ruang[i % ruang.length] : { ruang: ['Toba', 'Likupang'][i % 2], lokasi: lokasi[0] || '' };
-  const T = v => ({ t: 's', v: String(v), z: '@' }), N = (v, z) => ({ t: 'n', v, z });
-  const baris = [[1, 510, 570, 0], [1, 510, 570, 1], [2, 570, 630, 2], [2, 570, 630, 3]].map(([s, a, b, i]) => { const r = nR(i % 2), m = aktif[i % 2] || asesor[0];
-    return [N(s, '0'), N(dokSerial(uji), 'dd/mm/yyyy'), N(a / 1440, 'hh:mm'), N(b / 1440, 'hh:mm'), T('00' + s), N(dokSerial(besok(7) < uji ? besok(7) : uji), 'dd/mm/yyyy'), T(r.ruang), T(r.lokasi), T(m ? tulis(m) : ''), T('000000000' + (i + 1)), T('Contoh Asesi ' + (i + 1))]; });
-  const wb = XLSX.utils.book_new(), ws = {};
-  DOK_KOLOM.forEach(([n], c) => { ws[XLSX.utils.encode_cell({ r: 0, c })] = { t: 's', v: n }; baris.forEach((b, r) => { ws[XLSX.utils.encode_cell({ r: r + 1, c })] = b[c]; }); });
-  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: baris.length, c: DOK_KOLOM.length - 1 } });
-  ws['!cols'] = DOK_KOLOM.map(([, w]) => ({ wch: w }));
-  XLSX.utils.book_append_sheet(wb, ws, 'JADWAL');
-  const lembar = (nama, aoa, lebar) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = lebar.map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, s, nama); };
-  lembar('PETUNJUK', [['PETUNJUK UPLOAD JADWAL PESERTA'], [''],
+  const ruang = k.RUANG.filter(r => r.ruang), lokasi = D.init.lokasi.map(l => l['NAMA LOKASI']), tulis = dokTulisAsesor(asesor);
+  const wb = XLSX.utils.book_new();
+  dokLembarJadwal(wb, ruang.length ? ruang : ['Toba', 'Likupang'].map(r => ({ ruang: r, lokasi: lokasi[0] || '' })), (aktif.length ? aktif : asesor).slice(0, 2).map(tulis), (D.sesi.find(s => s.tanggal) || {}).tanggal || dokHariLagi(14));
+  dokLembar(wb, 'PETUNJUK', [['PETUNJUK UPLOAD JADWAL PESERTA'], [''],
     ['1. Isi sheet JADWAL, satu baris untuk satu asesi. Baris "Contoh Asesi" boleh dihapus; kalau tertinggal, baris itu dilewati.'],
     ['2. SESI diisi angka 1, 2, 3, dan seterusnya. Satu sesi menjadi satu surat tugas (dokumen 07).'],
     ['3. TANGGAL, jam, NO SURAT TUGAS, dan TANGGAL SURAT TUGAS cukup diisi di salah satu baris tiap sesi. Kalau diisi di semua baris, isinya harus sama.'],
@@ -2200,36 +2229,27 @@ async function dokContohJadwal() {
     ['6. RUANG dipilih dari sheet DAFTAR RUANG. Untuk ruang baru, isi juga LOKASI, dan ruang itu ikut ditambahkan ke Data kegiatan.'],
     ['7. ASESOR dipilih dari sheet DAFTAR ASESOR. Boleh ditulis nama atau nomor MET.'],
     ['8. Setelah file dipilih, semua baris dicek dulu. Jadwal baru masuk bila tidak ada baris yang salah.']], [130]);
-  lembar('DAFTAR RUANG', [['RUANG', 'LOKASI']].concat(ruang.map(r => [r.ruang, r.lokasi])), [22, 30]);
-  lembar('DAFTAR LOKASI', [['LOKASI']].concat(lokasi.map(x => [x])), [34]);
-  lembar('DAFTAR ASESOR', [['ASESOR', 'MET', 'STATUS SERTIFIKAT']].concat(asesor.map(m => [tulis(m), m, A[m].st])), [40, 24, 20]);
-  let data = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  // pilihan di sel dan format kolom kosong (NIP sebagai teks); tanpa ini file tetap bisa dipakai
-  try {
-    if (!window.JSZip) await dokSkrip(...DOK_JSZIP);
-    const zip = await JSZip.loadAsync(data), f = 'xl/worksheets/sheet1.xml'; let x = await zip.file(f).async('string');
-    const gaya = DOK_KOLOM.map((_, c) => (x.match(new RegExp(`<c r="${XLSX.utils.encode_col(c)}2"[^>]*? s="(\\d+)"`)) || [])[1]);
-    x = x.replace(/<col min="(\d+)"/g, (y, n) => gaya[n - 1] ? `<col style="${gaya[n - 1]}" min="${n}"` : y);
-    const dv = [['G', 'DAFTAR RUANG', ruang.length], ['H', 'DAFTAR LOKASI', lokasi.length], ['I', 'DAFTAR ASESOR', asesor.length]].filter(y => y[2]);
-    if (dv.length) x = x.replace('</sheetData>', `</sheetData><dataValidations count="${dv.length}">${dv.map(([c, s, n]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${c}2:${c}1001"><formula1>'${s}'!$A$2:$A$${n + 1}</formula1></dataValidation>`).join('')}</dataValidations>`);
-    zip.file(f, x); data = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
-  } catch (e) { console.warn('Pilihan di file contoh tidak dipasang', e); }
-  const a = h('a', { href: URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `Contoh_Upload_Jadwal_${dokJudul(k)}.xlsx`.replace(/[\\/:*?"<>|\s]+/g, '_') });
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  dokLembar(wb, 'DAFTAR RUANG', [['RUANG', 'LOKASI']].concat(ruang.map(r => [r.ruang, r.lokasi])), [22, 30]);
+  dokLembar(wb, 'DAFTAR LOKASI', [['LOKASI']].concat(lokasi.map(x => [x])), [34]);
+  dokLembar(wb, 'DAFTAR ASESOR', [['ASESOR', 'MET', 'STATUS SERTIFIKAT']].concat(asesor.map(m => [tulis(m), m, A[m].st])), [40, 24, 20]);
+  dokKirimFile(await dokPasangPilihan(wb, { 1: { gaya: DOK_KOLOM.length, dv: [['G2:G1001', 'DAFTAR RUANG', 'A', ruang.length], ['H2:H1001', 'DAFTAR LOKASI', 'A', lokasi.length], ['I2:I1001', 'DAFTAR ASESOR', 'A', asesor.length]] } }), `Contoh_Upload_Jadwal_${dokJudul(k)}.xlsx`.replace(/[\\/:*?"<>|\s]+/g, '_'));
 }
+function dokBukaBuku(buf) { try { return XLSX.read(buf, { raw: true }); /* raw: tanggal di CSV tidak ditebak */ } catch (e) { throw new Error('File tidak terbaca. Buka di Excel, simpan sebagai .xlsx, lalu pilih lagi.'); } }
+const dokHasilCek = b => h('td', null, !b.error.length && !b.peringatan.length ? h('span', { class: 'text-success', text: 'OK' }) : null,
+  b.error.map(t => h('div', { class: 'bulk-err' }, h('i', { class: 'fas fa-circle-xmark me-1' }), t)), b.peringatan.map(t => h('div', { class: 'bulk-warn' }, h('i', { class: 'fas fa-triangle-exclamation me-1' }), t)));
 /** Hasil: { baris: [{baris, nama, sesi, error, peringatan}], sesi, ruang, contoh, catatan }. Tidak mengubah jadwal di layar. */
-function dokBacaJadwal(buf, tambahkan) {
-  let wb; try { wb = XLSX.read(buf, { raw: true }); /* raw: tanggal di CSV tidak ditebak */ } catch (e) { throw new Error('File tidak terbaca. Buka di Excel, simpan sebagai .xlsx, lalu pilih lagi.'); }
+function dokBacaJadwal(wb, tambahkan, pesanRuang) {
   const nm = wb.SheetNames.find(n => dokNorm(n) === 'JADWAL') || wb.SheetNames[0];
   const mentah = XLSX.utils.sheet_to_json(wb.Sheets[nm], { defval: '', raw: true });
   const kepala = new Set(mentah.flatMap(o => Object.keys(o).map(dokNorm))), kurang = DOK_KOLOM.map(x => x[0]).filter(n => !kepala.has(n) && !DOK_KOLOM_BOLEH_TIDAK_ADA.includes(n));
-  if (!mentah.length) throw new Error('Tidak ada data di file. Isi mulai baris 2 di sheet JADWAL.');
+  const kosong = t => Object.assign(new Error(t), { kosong: true });
+  if (!mentah.length) throw kosong('Tidak ada data di file. Isi mulai baris 2 di sheet JADWAL.');
   if (kurang.length) throw new Error('Kolom tidak ditemukan: ' + kurang.join(', ') + '. Pakai file contoh.');
   let contoh = 0;
   const rows = mentah.map((o, i) => { const x = {}; Object.keys(o).forEach(n => { x[dokNorm(n)] = o[n]; }); return { x, no: (o.__rowNum__ === undefined ? i + 1 : o.__rowNum__) + 1 }; })
     .filter(({ x }) => DOK_KOLOM.some(([n]) => dokNorm(x[n]) !== ''))
     .filter(({ x }) => { const c = /^CONTOH ASESI \d+$/.test(dokNorm(x['NAMA ASESI'])) && /^0{9}\d$/.test(dokNorm(x['NIP ASESI'])); if (c) contoh++; return !c; });
-  if (!rows.length) throw new Error(contoh ? 'File hanya berisi baris contoh. Isi dulu data pesertanya.' : 'Tidak ada data di file. Isi mulai baris 2 di sheet JADWAL.');
+  if (!rows.length) throw kosong(contoh ? 'File hanya berisi baris contoh. Isi dulu data pesertanya.' : 'Tidak ada data di file. Isi mulai baris 2 di sheet JADWAL.');
   if (rows.length > 1000) throw new Error('Maksimal 1.000 baris dalam satu file.');
   const k = D.keg, A = D.init.asesor, ruang = k.RUANG.map(r => Object.assign({}, r)), sesi = new Map(), hasil = [];
   const perNama = new Map(), perMet = new Map();
@@ -2259,7 +2279,7 @@ function dokBacaJadwal(buf, tambahkan) {
     if (nL && !l) b.error.push(`Lokasi "${nL}" tidak ada di sub-tab Lokasi`);
     else if (nR && !r) {
       if (nR.length > 60) b.error.push('Nama ruang terlalu panjang');
-      else if (!l) b.error.push(`Ruang "${nR}" belum ada di Data kegiatan. Kalau ini ruang baru, isi kolom LOKASI`);
+      else if (!l) b.error.push((pesanRuang || 'Ruang "%" belum ada di Data kegiatan. Kalau ini ruang baru, isi kolom LOKASI').replace('%', () => nR));
       else { r = { ruang: nR, lokasi: l['NAMA LOKASI'] }; ruang.push(r); r.baru = true; b.peringatan.push(`Ruang baru ${nR} (${r.lokasi}) akan ditambahkan ke Data kegiatan`); }
     } else if (r && l && r.lokasi !== l['NAMA LOKASI']) b[r.baru ? 'error' : 'peringatan'].push(`Lokasi ruang ${r.ruang} ${r.baru ? 'berbeda dengan baris lain' : 'di Data kegiatan adalah ' + (r.lokasi || 'kosong') + ', jadi kolom LOKASI diabaikan'}`);
     // asesor: MET atau nama
@@ -2304,12 +2324,11 @@ function dokUploadJadwal(selesai) {
     hasil.textContent = ''; pakai.disabled = true; pakai.textContent = 'Masukkan ke jadwal'; r = null;
     if (!buf) return;
     try {
-      const x = dokBacaJadwal(buf, tambahkan), nE = x.baris.filter(b => b.error.length).length, nP = x.baris.filter(b => b.peringatan.length).length;
+      const x = dokBacaJadwal(dokBukaBuku(buf), tambahkan), nE = x.baris.filter(b => b.error.length).length, nP = x.baris.filter(b => b.peringatan.length).length;
       hasil.append(h('div', { class: 'alert py-2 ' + (nE ? 'alert-danger' : 'alert-success') }, (nE ? `${nE} dari ${x.baris.length} baris perlu diperbaiki. Betulkan di file, lalu pilih file lagi.` : `${x.baris.length} asesi dalam ${x.sesi.length} sesi siap dimasukkan.${nP ? ` ${nP} baris punya catatan (boleh tetap dimasukkan).` : ''}`) + (x.contoh ? ` ${x.contoh} baris contoh dilewati.` : '')));
       if (!nE) hasil.append(h('div', { class: 'mb-2 small' }, x.sesi.map((s, i) => h('div', null, h('b', { text: `Sesi ${x.awal + i + 1}` }), `: ${hariTgl(s.tanggal) || 'tanggal belum diisi'}, ${s.mulai || '…'} s.d. ${s.selesai || '…'}, ${s.peserta.length} asesi${x.awal + i + 1 !== x.nomor[i] ? ` (di file: sesi ${x.nomor[i]})` : ''}`))));
       hasil.append(h('div', { class: 'table-responsive' }, h('table', { class: 'table table-sm table-bordered bulk-tbl' }, h('thead', null, h('tr', null, ['Baris', 'Sesi', 'Nama asesi', 'Hasil cek'].map(t => h('th', { text: t })))),
-        h('tbody', null, x.baris.map(b => h('tr', null, h('td', { text: String(b.baris) }), h('td', { text: String(b.sesi || '—') }), h('td', { text: b.nama || '—' }), h('td', null, !b.error.length && !b.peringatan.length ? h('span', { class: 'text-success', text: 'OK' }) : null,
-          b.error.map(t => h('div', { class: 'bulk-err' }, h('i', { class: 'fas fa-circle-xmark me-1' }), t)), b.peringatan.map(t => h('div', { class: 'bulk-warn' }, h('i', { class: 'fas fa-triangle-exclamation me-1' }), t)))))))));
+        h('tbody', null, x.baris.map(b => h('tr', null, h('td', { text: String(b.baris) }), h('td', { text: String(b.sesi || '—') }), h('td', { text: b.nama || '—' }), dokHasilCek(b)))))));
       if (!nE) { r = x; pakai.disabled = false; pakai.textContent = `Masukkan ${x.baris.length} asesi`; }
     } catch (e) { hasil.append(h('div', { class: 'alert alert-danger py-2', text: e.message })); }
   };
@@ -2321,6 +2340,159 @@ function dokUploadJadwal(selesai) {
       h('div', { class: 'col-md-7' }, h('div', { class: 'small fw-semibold mb-1', text: '2. Pilih file yang sudah diisi' }), file, nama)),
     terisi ? h('div', { class: 'dk-note mt-3 mb-0' }, h('div', { class: 'mb-1', text: `Jadwal ini sudah berisi ${terisi} asesi.` }), h('div', { class: 'd-flex flex-wrap gap-3' }, cara(false, 'Ganti dengan isi file'), cara(true, 'Tambahkan sebagai sesi baru'))) : null, hasil);
   foot.append(h('button', { class: 'btn btn-light', type: 'button', 'data-bs-dismiss': 'modal' }, 'Tutup'), pakai);
+  bootstrap.Modal.getOrCreateInstance(m).show();
+}
+// --- upload satu kegiatan dari Excel: sheet KEGIATAN, RUANG, dan JADWAL
+// [label di Excel, kolom data, wajib, keterangan]
+const DOK_ISIAN = [
+  ['SKEMA', 'KODE SKEMA LSP', 1, 'Pilih dari daftar.'],
+  ['BATCH', 'BATCH', 1, 'Contoh: 7'],
+  ['PENGALAMAN ASESI', 'PENGALAMAN', 1, 'Berpengalaman atau Belum berpengalaman. Menentukan isi dokumen 04.'],
+  ['METODE ASESMEN', 'METODE ASESMEN', 0, 'Boleh kosong: terisi otomatis dari daftar periksa skema.'],
+  ['TUK', 'KODE TUK', 1, 'Pilih dari daftar.'],
+  ['WAKTU MULAI', 'WAKTU MULAI', 0, 'Contoh: 08:00 WIB'],
+  ['TANGGAL VERIFIKASI TUK', 'TANGGAL VERIFIKASI', 0, 'Tulis dd/mm/yyyy. Contoh: 25/01/2027'],
+  ['KETUA LSP', 'KETUA', 0, 'Pilih dari daftar.'],
+  ['KEPALA TUK', 'KEPALA TUK', 0, 'Pilih dari daftar.'],
+  ['VERIFIKATOR TUK', 'VERIFIKATOR', 0, 'Pilih dari daftar.'],
+  ['PENYETUJU MANDIRI UNIVERSITY', 'PENYETUJU 1', 0, 'Pilih dari daftar. Dipakai di surat 02.'],
+  ['PENYETUJU KEDUA', 'PENYETUJU 2', 0, 'Boleh kosong.'],
+  ['PERLENGKAPAN', 'PERLENGKAPAN', 0, 'Dipakai di surat 01 dan 02.'],
+  ['BEBAN ANGGARAN', 'BEBAN ANGGARAN', 0, 'Contoh: URC. …, IO. …, GL. …']
+];
+const DOK_ISIAN_PERAN = { KETUA: 'KETUA', 'KEPALA TUK': 'KEPALA TUK', VERIFIKATOR: 'VERIFIKATOR', 'PENYETUJU 1': 'PENYETUJU', 'PENYETUJU 2': 'PENYETUJU' };
+const dokSkemaAktif = () => D.init.skema.filter(s => String(s['STATUS SKEMA']).toUpperCase() === 'AKTIF');
+async function dokContohKegiatan() {
+  const k = dokKegiatanBaru(), I = D.init, A = I.asesor, lokasi = I.lokasi.map(l => l['NAMA LOKASI']);
+  const semua = Object.keys(A).sort((a, b) => A[a].n.localeCompare(A[b].n, 'id')), tulis = dokTulisAsesor(semua), nmSkema = c => dokNamaSkema(c);
+  const nama = id => (pejabat(id) || {}).NAMA || '';
+  const awal = { 'KODE TUK': k['NAMA TUK'], KETUA: nama(k.KETUA), 'KEPALA TUK': nama(k['KEPALA TUK']), VERIFIKATOR: nama(k.VERIFIKATOR), 'PENYETUJU 1': nama(k['PENYETUJU 1']), 'PENYETUJU 2': nama(k['PENYETUJU 2']) };
+  ['WAKTU MULAI', 'PERLENGKAPAN', 'BEBAN ANGGARAN'].forEach(c => { awal[c] = k[c]; });
+  const T = v => ({ t: 's', v: String(v), z: '@' });
+  const wb = XLSX.utils.book_new(), kosong = { t: 's', v: '', z: '@' };
+  dokLembar(wb, 'KEGIATAN', [['ISIAN', 'ISI DI SINI', 'KETERANGAN']].concat(DOK_ISIAN.map(([l, c, w, ket]) => [l, c === 'TANGGAL VERIFIKASI' ? { t: 's', v: '', z: 'dd/mm/yyyy' } : awal[c] ? T(awal[c]) : kosong, (w ? 'Wajib. ' : '') + ket])), [32, 46, 66]);
+  const ruang = ['Contoh Ruang 1', 'Contoh Ruang 2'].map((r, i) => ({ ruang: r, lokasi: lokasi[i % Math.max(1, lokasi.length)] || '' }));
+  dokLembar(wb, 'RUANG', [['RUANG', 'LOKASI']].concat(ruang.map(r => [T(r.ruang), T(r.lokasi)])), [24, 34]);
+  const aktif = semua.filter(m => String(A[m].st).toUpperCase() !== 'EXPIRED');
+  dokLembarJadwal(wb, ruang, aktif.slice(0, 2).map(tulis), dokHariLagi(14));
+  dokLembar(wb, 'PETUNJUK', [['PETUNJUK UPLOAD KEGIATAN'], [''],
+    ['1. Satu file untuk satu kegiatan (satu skema, satu batch).'],
+    ['2. Sheet KEGIATAN: isi kolom "ISI DI SINI". Kolom ISIAN jangan diubah.'],
+    ['3. Sheet RUANG: tulis semua ruang yang dipakai dan lokasinya. Baris "Contoh Ruang" dilewati.'],
+    ['4. Sheet JADWAL: satu baris untuk satu asesi. Baris "Contoh Asesi" dilewati. Jadwal boleh dikosongkan dan diisi nanti.'],
+    ['5. SESI diisi angka 1, 2, 3, dan seterusnya. Tanggal, jam, dan surat tugas cukup diisi di salah satu baris tiap sesi.'],
+    ['6. Tanggal ditulis dd/mm/yyyy (contoh 25/01/2027). Jam ditulis 08:30.'],
+    ['7. ASESOR dipilih dari daftar. Skema tiap asesor ada di sheet DAFTAR ASESOR.'],
+    ['8. Pejabat, tanda tangan, dan lokasi baru ditambahkan di admin, bukan di file ini. Nomor surat 01 sampai 08 diisi di admin.'],
+    ['9. Setelah file dipilih, semua isian dicek dulu. Kegiatan baru dibuat bila tidak ada yang salah.']], [130]);
+  dokLembar(wb, 'DAFTAR SKEMA', [['SKEMA', 'KODE SKEMA', 'DAFTAR PERIKSA (04) YANG SIAP']].concat(dokSkemaAktif().map(s => [nmSkema(s['KODE SKEMA LSP']), s['KODE SKEMA LSP'], I.metode.filter(m => m['KODE SKEMA LSP'] === s['KODE SKEMA LSP'] && m.STATUS === 'SIAP').map(m => DOK_ALAMI[m.PENGALAMAN]).join(', ')])), [42, 28, 40]);
+  dokLembar(wb, 'DAFTAR TUK', [['TUK', 'KODE TUK']].concat(I.tuk.map(t => [judulNama(t['NAMA TUK']), String(t['KODE TUK'])])), [46, 20]);
+  const peran = Object.keys(DOK_PERAN).map(p => I.pejabat.filter(x => x.PERAN.includes(p)).map(x => x.NAMA)), maks = Math.max(1, ...peran.map(x => x.length));
+  dokLembar(wb, 'DAFTAR PEJABAT', [Object.values(DOK_PERAN)].concat(Array.from({ length: maks }, (_, i) => peran.map(x => x[i] || ''))), [32, 32, 32, 32]);
+  dokLembar(wb, 'DAFTAR LOKASI', [['LOKASI']].concat(lokasi.map(x => [x])), [34]);
+  dokLembar(wb, 'DAFTAR ASESOR', [['ASESOR', 'MET', 'STATUS SERTIFIKAT', 'SKEMA']].concat(semua.map(m => [tulis(m), m, A[m].st, A[m].s.map(nmSkema).join('; ')])), [40, 24, 20, 70]);
+  const baris = c => 'B' + (DOK_ISIAN.findIndex(x => x[1] === c) + 2), kolP = Object.keys(DOK_PERAN);
+  const dv = [[baris('KODE SKEMA LSP'), 'DAFTAR SKEMA', 'A', dokSkemaAktif().length], [baris('PENGALAMAN'), '"' + Object.values(DOK_ALAMI).join(',') + '"'], [baris('KODE TUK'), 'DAFTAR TUK', 'A', I.tuk.length]]
+    .concat(Object.entries(DOK_ISIAN_PERAN).map(([c, p]) => [baris(c), 'DAFTAR PEJABAT', XLSX.utils.encode_col(kolP.indexOf(p)), peran[kolP.indexOf(p)].length]));
+  dokKirimFile(await dokPasangPilihan(wb, { 1: { dv }, 2: { gaya: 2, dv: [['B2:B61', 'DAFTAR LOKASI', 'A', lokasi.length]] }, 3: { gaya: DOK_KOLOM.length, dv: [['G2:G1001', 'RUANG', 'A', 60], ['H2:H1001', 'DAFTAR LOKASI', 'A', lokasi.length], ['I2:I1001', 'DAFTAR ASESOR', 'A', semua.length]] } }), 'Contoh_Upload_Kegiatan.xlsx');
+}
+/** Hasil: { baris: [{sheet, baris, nama, error, peringatan}], umum, k, sesi, asesi }. Belum menyimpan apa pun. */
+function dokBacaKegiatan(buf) {
+  const wb = dokBukaBuku(buf), I = D.init, hasil = [], teks = v => String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim();
+  const lembar = n => { const x = wb.SheetNames.find(y => dokNorm(y) === n); return x ? wb.Sheets[x] : null; };
+  const kurang = ['KEGIATAN', 'RUANG', 'JADWAL'].filter(n => !lembar(n));
+  if (kurang.length) throw new Error(`Sheet ${kurang.join(', ')} tidak ditemukan. Pakai file contoh "Contoh_Upload_Kegiatan".`);
+  const isian = new Map();
+  XLSX.utils.sheet_to_json(lembar('KEGIATAN'), { header: 1, defval: '', raw: true, blankrows: true }).forEach((r, i) => { const l = dokNorm(r[0]); if (l && !isian.has(l)) isian.set(l, { v: r[1], no: i + 1 }); });
+  const hilang = DOK_ISIAN.filter(x => x[2] && !isian.has(x[0])).map(x => x[0]);
+  if (hilang.length) throw new Error('Baris isian tidak ditemukan di sheet KEGIATAN: ' + hilang.join(', ') + '. Pakai file contoh.');
+  const k = dokKegiatanBaru(); k.RUANG = [];
+  const satu = (list, v, label) => { const x = list.filter(y => y.kunci.some(z => z && dokNorm(z) === dokNorm(v))); if (!x.length) return [`${label} "${v}" tidak ditemukan`]; return x.length > 1 ? [`Ada ${x.length} ${label.toLowerCase()} dengan nama "${v}"`] : [null, x[0].x]; };
+  DOK_ISIAN.forEach(([label, kol, wajib]) => {
+    const s = isian.get(label) || { v: '', no: '—' }, v = teks(s.v), b = { sheet: 'KEGIATAN', baris: s.no, nama: `${label}: ${v || '(kosong)'}`, error: [], peringatan: [] }; hasil.push(b);
+    k[kol] = '';
+    if (!v) { if (wajib) b.error.push(`${label} wajib diisi`); if (kol === 'KODE TUK') k['NAMA TUK'] = ''; return; }
+    let e, x;
+    if (kol === 'KODE SKEMA LSP') {
+      [e, x] = satu(dokSkemaAktif().map(y => ({ x: y, kunci: [y['KODE SKEMA LSP'], y['NAMA SKEMA SINGKAT'], y.NAMA] })), v, 'Skema');
+      if (e) b.error.push(e + ' di skema yang aktif'); else { k[kol] = x[kol]; k['SKEMA DI SURAT'] = judulNama(x.NAMA); k['SKEMA SINGKAT'] = judulNama(x['NAMA SKEMA SINGKAT']); }
+    } else if (kol === 'PENGALAMAN') { if (DOK_ALAMI[dokNorm(v)]) k[kol] = dokNorm(v); else b.error.push('Isi dengan Berpengalaman atau Belum berpengalaman'); }
+    else if (kol === 'KODE TUK') {
+      [e, x] = satu(I.tuk.map(y => ({ x: y, kunci: [String(y['KODE TUK']), y['NAMA TUK']] })), v, 'TUK');
+      if (e) b.error.push(e); else { k[kol] = String(x[kol]); k['NAMA TUK'] = judulNama(x['NAMA TUK']); }
+    } else if (DOK_ISIAN_PERAN[kol]) {
+      const p = DOK_ISIAN_PERAN[kol]; [e, x] = satu(I.pejabat.filter(y => y.PERAN.includes(p)).map(y => ({ x: y, kunci: [y.NAMA] })), v, 'Pejabat');
+      if (e) b.error.push(`${e} dengan peran ${DOK_PERAN[p]}. Cek di Pejabat & tanda tangan`); else k[kol] = x.ID;
+    } else if (kol === 'TANGGAL VERIFIKASI') { const t = dokBacaTgl(s.v); if (t === null) b.error.push(`Tanggal "${v}" tidak terbaca. Tulis dd/mm/yyyy.`); else { k[kol] = t; b.nama = `${label}: ${hariTgl(t)}`; } }
+    else if (kol === 'WAKTU MULAI') { k[kol] = typeof s.v === 'number' && s.v < 1 ? dokBacaJam(s.v) + ' WIB' : v; b.nama = `${label}: ${k[kol]}`; }
+    else {
+      k[kol] = kol === 'BATCH' ? v.replace(/^batch\s+/i, '') : v;
+      const maks = { BATCH: 40, 'METODE ASESMEN': 120 }[kol] || 300; if (k[kol].length > maks) b.error.push(`Terlalu panjang (maksimal ${maks} huruf)`);
+    }
+  });
+  const m = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN); if (!k['METODE ASESMEN'] && k.PENGALAMAN) k['METODE ASESMEN'] = m ? m['METODE ASESMEN'] : DOK_ALAMI_AWAL[k.PENGALAMAN].metode;
+  // ruang
+  XLSX.utils.sheet_to_json(lembar('RUANG'), { header: 1, defval: '', raw: true, blankrows: true }).forEach((r, i) => {
+    const nR = teks(r[0]), nL = teks(r[1]); if (!i || !nR && !nL || /^CONTOH RUANG \d+$/.test(dokNorm(nR))) return;
+    const b = { sheet: 'RUANG', baris: i + 1, nama: nR + (nL ? `, ${nL}` : ''), error: [], peringatan: [] }; hasil.push(b);
+    if (!nR) { b.error.push('Nama ruang belum diisi'); return; }
+    if (nR.length > 60) b.error.push('Nama ruang terlalu panjang');
+    if (k.RUANG.some(x => dokNorm(x.ruang) === dokNorm(nR))) b.error.push(`Ruang ${nR} ditulis dua kali`);
+    const l = I.lokasi.find(x => dokNorm(x['NAMA LOKASI']) === dokNorm(nL));
+    if (!l) b.error.push(nL ? `Lokasi "${nL}" tidak ada di sub-tab Lokasi` : 'Lokasi belum diisi');
+    k.RUANG.push({ ruang: nR, lokasi: l ? l['NAMA LOKASI'] : '' });
+  });
+  // jadwal memakai pemeriksaan yang sama dengan upload jadwal
+  const simpanan = [D.keg, D.sesi]; let sesi = [], umum = [], asesi = 0;
+  try {
+    D.keg = k; D.sesi = [];
+    try {
+      const j = dokBacaJadwal(wb, false, 'Ruang "%" belum ada di sheet RUANG. Tambahkan di sana, atau isi kolom LOKASI');
+      sesi = j.sesi; asesi = j.baris.length; k.RUANG = j.ruang; j.baris.forEach(b => hasil.push(Object.assign({ sheet: 'JADWAL' }, b, { nama: `${b.sesi ? 'Sesi ' + b.sesi + ', ' : ''}${b.nama || '(tanpa nama)'}` })));
+    } catch (e) { if (!e.kosong) throw e; umum.push('Jadwal belum diisi. Bisa dilengkapi nanti di langkah Jadwal peserta'); }
+    D.sesi = sesi;
+    umum = umum.concat(dokCek().filter(x => x.s === undefined && !(!sesi.length && /belum dipakai di jadwal/.test(x.t))).map(x => x.t));
+  } finally { [D.keg, D.sesi] = simpanan; }
+  if (!k.RUANG.length) umum.push('Sheet RUANG belum diisi');
+  const c04 = dokCek04(k); if (c04 && k['KODE SKEMA LSP'] && k.PENGALAMAN) umum.push(c04);
+  if (I.kegiatan.some(x => x['KODE SKEMA LSP'] === k['KODE SKEMA LSP'] && dokNorm(x.BATCH) === dokNorm(k.BATCH) && k.BATCH)) umum.unshift(`${dokJudul(k)} sudah ada di daftar. Upload ini membuat kegiatan kedua dan tidak mengubah yang lama`);
+  return { baris: hasil, umum, k, sesi, asesi };
+}
+function dokUploadKegiatan() {
+  const m = modal('m-dokkeg', 'Upload kegiatan dari Excel', 'modal-xl'), body = m.querySelector('.modal-body'), foot = m.querySelector('.modal-footer');
+  const file = h('input', { type: 'file', class: 'form-control', accept: '.xlsx,.xls', 'aria-label': 'Pilih file kegiatan' }), hasil = h('div', { class: 'mt-3' }), nama = h('div', { class: 'small text-muted mt-1' });
+  let r = null;
+  const simpan = h('button', { class: 'btn btn-navy', type: 'button', disabled: true, onclick: async () => {
+    if (!r) return;
+    simpan.disabled = true;
+    D.keg = r.k; if (!D.keg.RUANG.length) D.keg.RUANG.push({ ruang: '', lokasi: (D.init.lokasi[0] || {})['NAMA LOKASI'] || '' });
+    D.sesi = r.sesi.length ? r.sesi : [dokSesiBaru()]; D.step = 1; D.ttd = {}; D.pilih = DOK_DAFTAR.map(x => x.n); D.kotor = true;
+    const ok = await dokSimpan();
+    if (!ok) { D.keg = null; D.sesi = []; D.kotor = false; setKotor(dokAdaKotor()); simpan.disabled = false; return; }
+    bootstrap.Modal.getOrCreateInstance(m).hide(); toast(`${dokJudul(D.keg)} dibuat. Berikutnya isi nomor surat di langkah Dokumen.`); viewDok();
+  } }, 'Buat kegiatan');
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; if (!f) return;
+    hasil.textContent = ''; simpan.disabled = true; r = null;
+    try {
+      let buf; try { buf = await f.arrayBuffer(); } catch (e) { throw new Error('File tidak terbaca. Tutup dulu di Excel, lalu pilih lagi.'); }
+      file.value = ''; nama.textContent = 'File: ' + f.name;
+      const x = dokBacaKegiatan(buf), nE = x.baris.filter(b => b.error.length).length;
+      hasil.append(h('div', { class: 'alert py-2 ' + (nE ? 'alert-danger' : 'alert-success'), text: nE ? `${nE} isian perlu diperbaiki. Betulkan di file, lalu pilih file lagi.` : `${dokJudul(x.k)} siap dibuat: ${x.k.RUANG.length} ruang, ${x.sesi.length} sesi, ${x.asesi} asesi.` }));
+      if (!nE) {
+        if (x.umum.length) hasil.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Catatan (kegiatan tetap bisa dibuat):', h('ul', null, x.umum.map(t => h('li', { text: t })))));
+        if (x.sesi.length) hasil.append(h('div', { class: 'mb-2 small' }, x.sesi.map((s, i) => h('div', null, h('b', { text: `Sesi ${i + 1}` }), `: ${hariTgl(s.tanggal) || 'tanggal belum diisi'}, ${s.mulai || '…'} s.d. ${s.selesai || '…'}, ${s.peserta.length} asesi`))));
+      }
+      const urut = nE ? x.baris.filter(b => b.error.length).concat(x.baris.filter(b => !b.error.length)) : x.baris;   // yang salah di atas
+      hasil.append(h('div', { class: 'table-responsive' }, h('table', { class: 'table table-sm table-bordered bulk-tbl' }, h('thead', null, h('tr', null, ['Sheet', 'Baris', 'Isi', 'Hasil cek'].map(t => h('th', { text: t })))),
+        h('tbody', null, urut.map(b => h('tr', null, h('td', { text: b.sheet }), h('td', { text: String(b.baris) }), h('td', { text: b.nama }), dokHasilCek(b)))))));
+      if (!nE) { r = x; simpan.disabled = false; }
+    } catch (e) { hasil.append(h('div', { class: 'alert alert-danger py-2', text: e.message })); }
+  });
+  const unduh = h('button', { class: 'btn btn-outline-secondary w-100', type: 'button', onclick: async () => { unduh.disabled = true; try { await dokContohKegiatan(); } catch (e) { toast(e.message, 'danger'); } finally { unduh.disabled = false; } } }, h('i', { class: 'fas fa-file-excel me-1' }), 'Unduh contoh file');
+  body.append(h('div', { class: 'row g-3' }, h('div', { class: 'col-md-5' }, h('div', { class: 'small fw-semibold mb-1', text: '1. Unduh contoh file' }), unduh, h('div', { class: 'small text-muted mt-1', text: 'Berisi data kegiatan, ruang, dan jadwal untuk satu batch.' })),
+    h('div', { class: 'col-md-7' }, h('div', { class: 'small fw-semibold mb-1', text: '2. Pilih file yang sudah diisi' }), file, nama)), hasil);
+  foot.append(h('button', { class: 'btn btn-light', type: 'button', 'data-bs-dismiss': 'modal' }, 'Tutup'), simpan);
   bootstrap.Modal.getOrCreateInstance(m).show();
 }
 
@@ -2359,8 +2531,8 @@ function dokData() {
   sesi.forEach(s => s.peserta.forEach(p => { if (p.met) tugas.set([s.tanggal, urutR(p.ruang), p.met].join('|'), { s, p }); }));
   v.PENUGASAN = [...tugas.keys()].sort().map((key, i) => { const { s, p } = tugas.get(key); return { NO: String(i + 1), RUANG: p.ruang, MET: p.met, ASESOR: ((I.asesor[p.met] || {}).n || '').toUpperCase(), TANGGAL: hariTgl(s.tanggal), G_TANGGAL: s.tanggal, G_TUK: '1', G_SKEMA: '1' }; });
   // daftar periksa skema ini; tidak pernah memakai daftar skema lain
-  const m04 = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN) || {}, belum = k.PENGALAMAN === 'BELUM BERPENGALAMAN';
-  Object.assign(v, { JUDUL_METODE: m04.JUDUL || '', KET_METODE: m04.KETERANGAN || '', VERIF_ATAS: belum ? '1' : '', JABATAN_04: belum ? 'Asesor' : 'Verifikator' });   // blok tanda tangan mengikuti contoh LSP
+  const m04 = dokMetode(k['KODE SKEMA LSP'], k.PENGALAMAN) || {};
+  Object.assign(v, { JUDUL_METODE: m04.JUDUL || '', KET_METODE: m04.KETERANGAN || '', VERIF_ATAS: '1', JABATAN_04: P(k.VERIFIKATOR).MET || 'Asesor' });   // di bawah nama verifikator (04 dan 05): nomor MET
   const daftar = dokBarisPeriksa(k['KODE SKEMA LSP'], k.PENGALAMAN);
   ['PRASARANA', 'SARANA', 'BAHAN'].forEach(b => { v[b] = daftar.filter(x => x.BAGIAN.toUpperCase() === b).map((x, i) => { const br = x.SPESIFIKASI.split('\n').map(y => y.trim()).filter(Boolean);
     return { NO: String(i + 1), NAMA: x.NAMA, SPEK: b === 'PRASARANA' && br.length > 1 ? '' : br.join('; '), SPEK_POIN: b === 'PRASARANA' && br.length > 1 ? br : [], JUMLAH: x.JUMLAH }; }); });
@@ -2456,7 +2628,9 @@ async function dokBuat(n, gambar) {
     }
     zip.file('word/_rels/document.xml.rels', rel);
   }
-  zip.file('word/document.xml', dokIsiXml(await zip.file('word/document.xml').async('string'), v, ttd));
+  let xml = await zip.file('word/document.xml').async('string');
+  if (n === '05') xml = xml.replace('>Asesor<', '>[[JABATAN_04]]<');   // template 05 menulis "Asesor" langsung
+  zip.file('word/document.xml', dokIsiXml(xml, v, ttd));
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
 const DOK_JSZIP = ['https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG'];
