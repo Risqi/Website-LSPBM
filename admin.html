@@ -75,6 +75,29 @@
   .sum-card .sc-n { font-size:1.35rem; font-weight:700; color:var(--c); line-height:1.2; }
   .w-green { --c:#198754; --b:#E8F5EE; } .w-red { --c:#DC3545; --b:#FBEAEC; } .w-yellow { --c:#C98F00; --b:#FFF6DB; }
   .w-grey { --c:#6C757D; --b:#F1F3F5; } .w-blue { --c:#0D6EFD; --b:#E7F0FF; }
+  /* grafik Ringkasan & Report */
+  .rep-kpi { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .rep-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
+  .rep-chart { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:14px 16px; min-width:0; break-inside:avoid; }
+  .rep-chart h6 { font-weight:700; margin:0; font-size:.95rem; }
+  .rep-chart .sub { font-size:.78rem; color:#6c757d; margin-bottom:12px; }
+  .rc-cols { display:flex; align-items:flex-end; gap:6px; height:170px; border-bottom:1px solid #DCE3EC; }
+  .rc-col { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0; }
+  .rc-col b { font-size:.75rem; margin-bottom:3px; }
+  .rc-col span { width:100%; max-width:56px; background:#2F6DB5; border-radius:5px 5px 0 0; min-height:2px; }
+  .rc-ys { display:flex; gap:6px; padding-top:5px; }
+  .rc-ys span { flex:1 1 0; text-align:center; font-size:.72rem; color:#6c757d; min-width:0; }
+  .rc-hb { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 112px; gap:10px; align-items:center; padding:4px 0; font-size:.82rem; }
+  .rc-hb .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rc-hb .tr { height:10px; background:#EEF2F7; border-radius:5px; position:relative; }
+  .rc-hb .fl { position:absolute; left:0; top:0; bottom:0; border-radius:5px; background:#2F6DB5; }
+  .rc-hb .tk { position:absolute; top:-4px; bottom:-4px; width:3px; margin-left:-1px; background:#0F2340; border-radius:2px; }
+  .rc-hb .nl { text-align:right; white-space:nowrap; }
+  .rc-hb .ok { color:#198754; } .rc-hb .no { color:#C2410C; }
+  @media (max-width: 1199px) { .rep-kpi { grid-template-columns:repeat(3,minmax(0,1fr)); } .rep-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width: 767px) { .rep-grid { grid-template-columns:1fr; } }
+  @media print { .rep-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .rep-kpi { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .rep-chart, .sum-card { -webkit-print-color-adjust:exact; print-color-adjust:exact; } .rep-table { break-before:page; } }
   /* grafik target vs realisasi */
   .tg-row { display:grid; grid-template-columns:minmax(120px,220px) 1fr 175px; gap:12px; align-items:center; padding:7px 0; border-top:1px dashed #E5E7EB; }
   .tg-row:first-of-type { border-top:0; }
@@ -1252,11 +1275,56 @@ function viewReport() {
           h('button', { class: 'btn btn-sm btn-navy', type: 'button', onclick: () => { const t = chosen(); if (!t.length) { toast('Pilih minimal satu tahun', 'warning'); return; } load(t); } },
             h('i', { class: 'fas fa-play me-1' }), 'Tampilkan'))),
       h('div', { class: 'small text-muted mt-2', text: 'Pilih satu atau beberapa tahun. Bila lebih dari satu, angkanya digabung.' })),
-    h('div', { class: 'card-x p-3' }, box));
+    box);
   if (S.report) { fillYears(); drawReport(box); } else load([]);
+}
+// Grafik Ringkasan & Report: angka utama, 6 grafik (3 per baris), lalu tabel rincian.
+function grafikReport(g, label) {
+  const n = v => Number(v || 0).toLocaleString('id-ID');
+  const kartu = (judul, sub, ...isi) => h('div', { class: 'rep-chart' }, h('h6', { text: judul }), h('div', { class: 'sub', text: sub }), ...isi);
+  const kolom = (data, labelOf, aktif) => {
+    const maks = Math.max(1, ...data.map(x => x.v));
+    return [h('div', { class: 'rc-cols' }, data.map(x => h('div', { class: 'rc-col', title: `${labelOf(x)}: ${n(x.v)}` },
+        h('b', { text: x.v ? n(x.v) : '' }), h('span', { style: `height:${Math.max(2, Math.round(x.v / maks * 135))}px` + (aktif && !aktif(x) ? ';background:#A9C1DE' : '') })))),
+      h('div', { class: 'rc-ys' }, data.map(x => h('span', { text: labelOf(x) })))];
+  };
+  const batang = (data, warna, kanan) => {
+    const maks = Math.max(1, ...data.map(x => Math.max(x.v, x.t || 0)));
+    if (!data.length) return h('div', { class: 'text-muted small', text: 'Belum ada data.' });
+    return h('div', null, data.map(x => h('div', { class: 'rc-hb' },
+      h('span', { class: 'nm', title: x.nm, text: x.nm }),
+      h('div', { class: 'tr' }, h('div', { class: 'fl', style: `width:${(x.v / maks * 100).toFixed(1)}%;background:${(warna && warna(x)) || '#2F6DB5'}` }),
+        x.t ? h('div', { class: 'tk', style: `left:${(x.t / maks * 100).toFixed(1)}%` }) : null),
+      h('span', { class: 'nl' }, kanan(x)))));
+  };
+  const r = g.ringkas || {};
+  const kpi = [['Peserta', n(r.peserta)], ['Batch uji', n(r.batch)], ['Kompeten', String(r.persen_kompeten || 0).replace('.', ',') + '%'],
+    ['Sertifikat terbit', n(r.terbit)], ['Proses terbit', n(r.proses)], ['Asesor bertugas', n(r.asesor_bertugas)]];
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const pilih = S.report.tahun.map(Number);
+  const warnaSt = { AKTIF: '#198754', 'PROSES TERBIT': '#D97706', EXPIRED: '#DC3545', 'BELUM KOMPETEN': '#6C757D' };
+  const totSt = (g.status || []).reduce((a, x) => a + x.jumlah, 0);
+  const totPr = (g.perusahaan || []).reduce((a, x) => a + x.peserta, 0);
+  return [
+    h('div', { class: 'sum-cards rep-kpi' }, kpi.map(([l, v]) => h('div', { class: 'sum-card static' }, h('span', { class: 'sc-l', text: l }), h('span', { class: 'sc-n', text: v })))),
+    h('div', { class: 'rep-grid' },
+      kartu('1. Peserta per tahun', 'Semua tahun', ...kolom((g.per_tahun || []).map(x => ({ v: x.peserta, y: x.tahun })), x => String(x.y), x => pilih.includes(x.y))),
+      kartu('2. Peserta per bulan', label, ...kolom((g.per_bulan || []).map((v, i) => ({ v, i })), x => BL[x.i])),
+      kartu('3. Status sertifikat asesi', `${n(totSt)} asesi di ${label}`,
+        batang((g.status || []).map(x => ({ nm: judulKata(x.status), v: x.jumlah, st: x.status })), x => warnaSt[x.st], x => h('b', { text: n(x.v) }))),
+      kartu('4. Target dan realisasi per skema', 'Batang = realisasi, garis tegak = target',
+        batang((g.target || []).map(x => ({ nm: judulKata(x.skema), v: x.realisasi, t: x.target })), x => x.v >= x.t ? '#2F6DB5' : '#8FB0D8',
+          x => [h('b', { text: n(x.v) }), ' / ' + n(x.t) + ' ', x.v >= x.t ? h('i', { class: 'fas fa-check ok', title: 'Tercapai' }) : h('span', { class: 'no', text: '−' + n(x.t - x.v) })])),
+      kartu('5. Asesor paling banyak bertugas', 'Jumlah asesi yang diuji (jumlah surat tugas)',
+        batang((g.asesor || []).map(x => ({ nm: x.nama, v: x.asesi, s: x.spt })), null, x => [h('b', { text: n(x.v) }), ` (${n(x.s)})`])),
+      kartu('6. Peserta per perusahaan', label,
+        batang((g.perusahaan || []).map(x => ({ nm: x.nama, v: x.peserta })), null,
+          x => [h('b', { text: n(x.v) }), ` (${totPr ? Math.round(x.v / totPr * 100) : 0}%)`])))
+  ];
 }
 function drawReport(box) {
   box.textContent = '';
+  if (S.report.grafik) box.append(...grafikReport(S.report.grafik, S.report.tahun.join(', ')));
   const raw = S.report.rows;
   const rows = raw.map(r => r.map(v => typeof v === 'number' ? v.toLocaleString('id-ID') : (v === null || v === undefined ? '' : String(v))));
   const tbl = h('table', { class: 'report w-100' });
@@ -1276,7 +1344,7 @@ function drawReport(box) {
     else r.slice(0, Math.max(last + 1, 2)).forEach((v, i) => tr.append(h('td', { class: i > 0 && (typeof raw[k][i] === 'number' || /^-?[\d.,]+%$|^-$/.test(v)) ? 'num' : '', text: v })));
     tbl.append(tr);
   });
-  box.append(h('div', { class: 'report-wrap' }, tbl));
+  box.append(h('div', { class: 'card-x p-3 rep-table' }, h('div', { class: 'fw-bold mb-2', style: 'color:var(--navy)', text: 'Tabel rincian' }), h('div', { class: 'report-wrap' }, tbl)));
 }
 async function exportAll() {
   busy(true);
