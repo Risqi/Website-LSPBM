@@ -91,7 +91,19 @@
             '#jadwalTableBody .ls-metode{display:inline-block;margin-top:6px;font-size:.72rem;font-weight:700;letter-spacing:.3px;padding:3px 10px;border-radius:999px;background:#E8F0FA;color:#003D79}',
             '#jadwalTableBody .ls-metode.online{background:#E6F6EE;color:#146C43}',
             '.cap-sel{width:auto;font-size:.85rem;padding:.25rem 2rem .25rem .6rem;border-radius:8px}',
-            '.cap-chart{margin-top:22px}',
+            '.cap-chart{margin-top:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}',
+            '@media (max-width:991px){.cap-chart{grid-template-columns:1fr}}',
+            '.cap-card{border:1px solid #E3E9F1;border-radius:14px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;min-width:0}',
+            '.cap-card .cap-sub{font-size:.78rem;color:#6B7A90;margin:-4px 0 10px}',
+            '.cap-cols.bulan{gap:4px;padding:0}.cap-ys.bulan{gap:4px;padding:6px 0 0}',
+            '.cap-cols.bulan .cap-n{font-size:.68rem}.cap-ys.bulan span{font-size:.66rem}',
+            '.cap-cols.bulan .cap-col{cursor:default}',
+            '.cap-hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-bottom:9px}',
+            '.cap-hb .nm{font-size:.8rem;font-weight:600;color:#33445C;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            '.cap-hb .nl{font-size:.8rem;font-weight:700;color:#0F2340}',
+            '.cap-hb .tr{grid-column:1 / -1;height:9px;background:#EEF2F7;border-radius:5px;overflow:hidden}',
+            '.cap-hb .fl{height:100%;background:var(--mandiri-blue,#003D79);border-radius:5px}',
+            '.cap-hb.lain .fl{background:#A9C1DE}.cap-hb.lain .nm{font-weight:500;color:#6B7A90}',
             '.cap-cols{display:flex;align-items:flex-end;gap:14px;height:160px;border-bottom:1px solid #DCE3EC;padding:0 4px}',
             '.cap-col{flex:1 1 0;max-width:96px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:none;border:0;padding:0;cursor:pointer}',
             '.cap-col .cap-n{font-weight:700;font-size:.85rem;color:#0F2340;margin-bottom:4px}',
@@ -338,11 +350,19 @@
             });
         }
 
-        // grafik peserta per tahun (menggantikan rincian per skema)
-        var urut = Object.keys(real).map(Number).sort(function (a, b) { return a - b; });
-        var maks = urut.reduce(function (m, y) { return Math.max(m, +real[y].peserta || 0); }, 0) || 1;
+        // tiga grafik sejajar: peserta per tahun (semua tahun), per skema & per bulan (tahun terpilih)
         blok.className = 'cap-chart';
         blok.removeAttribute('aria-expanded');
+        var kartuGrafik = function (judulTeks, sub) {
+            var c = el('div', 'cap-card');
+            var j = el('div', 'fw-bold small mb-2', judulTeks); j.style.color = '#33445C';
+            c.appendChild(j);
+            if (sub) { c.appendChild(el('div', 'cap-sub', sub)); }
+            return c;
+        };
+        // 1. per tahun
+        var urut = Object.keys(real).map(Number).sort(function (a, b) { return a - b; });
+        var maks = urut.reduce(function (m, y) { return Math.max(m, +real[y].peserta || 0); }, 0) || 1;
         var cols = el('div', 'cap-cols'), ys = el('div', 'cap-ys');
         var tot = { p: 0, k: 0 };
         urut.forEach(function (y) {
@@ -357,9 +377,43 @@
             cols.appendChild(c);
             ys.appendChild(el('span', on ? 'on' : '', String(y)));
         });
-        var jdl = el('div', 'fw-bold small mb-2', 'Peserta uji kompetensi per tahun'); jdl.style.color = '#33445C';
-        var ket = el('div', 'small mt-2', 'Total ' + angka(tot.p) + ' peserta, ' + angka(tot.k) + ' kompeten'); ket.style.color = 'var(--muted)';
-        blok.replaceChildren(jdl, cols, ys, ket);
+        var k1 = kartuGrafik('Peserta per tahun', 'Total ' + angka(tot.p) + ' peserta, ' + angka(tot.k) + ' kompeten');
+        k1.appendChild(cols); k1.appendChild(ys);
+
+        // 2. per skema: 5 teratas + skema lainnya
+        var sk = (d.capaian.per_skema || []).filter(function (x) { return +x.tahun === capTahun && +x.peserta > 0; })
+            .sort(function (a, b) { return b.peserta - a.peserta || String(a.skema).localeCompare(String(b.skema)); });
+        var k2 = kartuGrafik('Peserta per skema', sk.length ? sk.length + ' skema diikuti di ' + capTahun : 'Belum ada peserta di ' + capTahun);
+        var atas = sk.slice(0, 5), sisa = sk.slice(5);
+        var baris = atas.map(function (x) { return { nm: judul(x.skema || '-'), n: +x.peserta }; });
+        if (sisa.length) { baris.push({ nm: sisa.length + ' skema lainnya', n: sisa.reduce(function (s2, x) { return s2 + (+x.peserta || 0); }, 0), lain: true }); }
+        var mk = baris.reduce(function (m, x) { return Math.max(m, x.n); }, 0) || 1;
+        baris.forEach(function (x) {
+            var r2 = el('div', 'cap-hb' + (x.lain ? ' lain' : ''));
+            var nm = el('span', 'nm', x.nm); nm.title = x.nm;
+            r2.appendChild(nm); r2.appendChild(el('span', 'nl', angka(x.n)));
+            var tr = el('div', 'tr'), fl = el('div', 'fl'); fl.style.width = Math.max(2, Math.round(x.n / mk * 100)) + '%';
+            tr.appendChild(fl); r2.appendChild(tr);
+            k2.appendChild(r2);
+        });
+
+        // 3. per bulan
+        var bl = {}; (d.capaian.per_bulan || []).forEach(function (x) { if (+x.tahun === capTahun) { bl[+x.bulan] = +x.peserta || 0; } });
+        var mb = 0; for (var m = 1; m <= 12; m++) { mb = Math.max(mb, bl[m] || 0); }
+        var puncak = Object.keys(bl).map(Number).sort(function (a, b) { return bl[b] - bl[a]; }).slice(0, 2).filter(function (m2) { return bl[m2] > 0; });
+        var NB = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        var k3 = kartuGrafik('Peserta per bulan', puncak.length ? 'Paling ramai: ' + puncak.map(function (m2) { return BULAN[m2 - 1] + ' (' + angka(bl[m2]) + ')'; }).join(', ') : 'Belum ada peserta di ' + capTahun);
+        var cb = el('div', 'cap-cols bulan'), yb = el('div', 'cap-ys bulan');
+        for (var mm = 1; mm <= 12; mm++) {
+            var v = bl[mm] || 0, c3 = el('div', 'cap-col' + (v ? ' on' : ''));
+            c3.setAttribute('aria-label', BULAN[mm - 1] + ': ' + angka(v) + ' peserta'); c3.setAttribute('role', 'img');
+            c3.appendChild(el('span', 'cap-n', v ? angka(v) : ''));
+            var b3 = el('span', 'cap-bar'); b3.style.height = (v ? Math.max(3, Math.round(v / (mb || 1) * 115)) : 2) + 'px';
+            c3.appendChild(b3); cb.appendChild(c3);
+            yb.appendChild(el('span', '', NB[mm - 1]));
+        }
+        k3.appendChild(cb); k3.appendChild(yb);
+        blok.replaceChildren(k1, k2, k3);
     }
 
     function renderAgenda(d) {
