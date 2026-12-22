@@ -90,6 +90,16 @@
             /* jadwal */
             '#jadwalTableBody .ls-metode{display:inline-block;margin-top:6px;font-size:.72rem;font-weight:700;letter-spacing:.3px;padding:3px 10px;border-radius:999px;background:#E8F0FA;color:#003D79}',
             '#jadwalTableBody .ls-metode.online{background:#E6F6EE;color:#146C43}',
+            '.cap-sel{width:auto;font-size:.85rem;padding:.25rem 2rem .25rem .6rem;border-radius:8px}',
+            '.cap-chart{margin-top:22px}',
+            '.cap-cols{display:flex;align-items:flex-end;gap:14px;height:160px;border-bottom:1px solid #DCE3EC;padding:0 4px}',
+            '.cap-col{flex:1 1 0;max-width:96px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:none;border:0;padding:0;cursor:pointer}',
+            '.cap-col .cap-n{font-weight:700;font-size:.85rem;color:#0F2340;margin-bottom:4px}',
+            '.cap-col .cap-bar{width:100%;max-width:58px;min-height:3px;border-radius:6px 6px 0 0;background:#A9C1DE;transition:background .2s}',
+            '.cap-col.on .cap-bar,.cap-col:hover .cap-bar{background:var(--mandiri-blue,#003D79)}',
+            '.cap-ys{display:flex;gap:14px;padding:6px 4px 0}',
+            '.cap-ys span{flex:1 1 0;max-width:96px;text-align:center;font-size:.8rem;color:#6B7A90}',
+            '.cap-ys span.on{color:var(--mandiri-blue,#003D79);font-weight:700}',
             '@media (max-width:767px){.ls-jadwal-table thead{display:none}.ls-jadwal-table,.ls-jadwal-table tbody{display:block;width:100%}',
             '.ls-jadwal-table tr.search-jadwal-row{display:block;padding:14px 16px;border-bottom:1px solid #E3E9F1}',
             '.ls-jadwal-table tr.search-jadwal-row td{display:block;border:0!important;padding:3px 0!important;width:auto!important}',
@@ -277,27 +287,43 @@
         return track;
     }
 
+    // Capaian di Beranda: total peserta & batch terhadap target untuk tahun yang dipilih,
+    // plus grafik peserta per tahun. Rincian target per skema hanya ada di halaman admin.
+    var capTahun = null, capData = null;
     function renderCapaian(d) {
-        var target = d.target || [];
-        var tahun = target.reduce(function (m, t) { return Math.max(m, +t.TAHUN || 0); }, 0);
-        if (!tahun || !d.capaian) { return; }
-        var tg = target.filter(function (t) { return +t.TAHUN === tahun; });
-        var real = (d.capaian.per_tahun || []).filter(function (x) { return +x.tahun === tahun; })[0] || { peserta: 0, batch: 0 };
-        var perSkema = {};
-        (d.capaian.per_skema || []).forEach(function (x) { if (+x.tahun === tahun) { perSkema[x.kode_skema] = x; } });
-        var tP = tg.reduce(function (s, t) { return s + (+t['TARGET PESERTA'] || 0); }, 0);
-        var tB = tg.reduce(function (s, t) { return s + (+t['TARGET BATCH'] || 0); }, 0);
-
         var blok = document.getElementById('rincianTarget');
-        if (!blok) { return; }
+        if (!blok || !d.capaian) { return; }
+        capData = d;
         var wadah = blok.parentElement;
-        var judulEl = wadah.querySelector('.fw-bold');
-        if (judulEl && /Capaian Sertifikasi/.test(judulEl.textContent)) { judulEl.textContent = 'Capaian Sertifikasi ' + tahun; }
+        var real = {}, tg = {};
+        (d.capaian.per_tahun || []).forEach(function (x) { if (+x.tahun) { real[+x.tahun] = x; } });
+        (d.target || []).forEach(function (t) {
+            var y = +t.TAHUN; if (!y) { return; }
+            var a = tg[y] = tg[y] || { p: 0, b: 0 };
+            a.p += +t['TARGET PESERTA'] || 0; a.b += +t['TARGET BATCH'] || 0;
+        });
+        var tahunList = Object.keys(real).concat(Object.keys(tg)).map(Number)
+            .filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort(function (a, b) { return b - a; });
+        if (!tahunList.length) { return; }
+        if (!capTahun || tahunList.indexOf(capTahun) < 0) {
+            // bawaan: tahun terakhir yang sudah ada pesertanya (target tahun depan yang baru diisi tidak langsung tampil 0)
+            capTahun = tahunList.filter(function (y) { return real[y] && +real[y].peserta > 0; })[0] || tahunList[0];
+        }
+        var r = real[capTahun] || { peserta: 0, batch: 0 }, t = tg[capTahun] || { p: 0, b: 0 };
+
+        // judul + pilihan tahun
+        var kepala = wadah.querySelector(':scope > .d-flex');
+        if (kepala) {
+            var sel = el('select', 'form-select form-select-sm cap-sel'); sel.setAttribute('aria-label', 'Pilih tahun capaian');
+            tahunList.forEach(function (y) { var o = el('option', '', String(y)); o.value = y; if (y === capTahun) { o.selected = true; } sel.appendChild(o); });
+            sel.addEventListener('change', function () { capTahun = +sel.value; renderCapaian(capData); });
+            kepala.replaceChildren(el('div', 'fw-bold', 'Capaian Sertifikasi ' + capTahun), sel);
+        }
 
         var utama = wadah.querySelector(':scope > .row');
         if (utama) {
             utama.replaceChildren();
-            [[real.peserta, 'peserta', tP, 'peserta'], [real.batch, 'batch uji', tB, 'batch']].forEach(function (x) {
+            [[+r.peserta || 0, 'peserta', t.p, 'peserta'], [+r.batch || 0, 'batch uji', t.b, 'batch']].forEach(function (x) {
                 var col = el('div', 'col-12 col-md-6');
                 var top = el('div', 'small mb-1'); top.style.color = '#33445C';
                 var st = el('strong', '', angka(x[0])); st.style.fontSize = '1.35rem'; st.style.color = 'var(--ink)';
@@ -305,34 +331,35 @@
                 col.appendChild(top);
                 var pct = x[2] ? x[0] / x[2] * 100 : 0;
                 col.appendChild(bar(x[2] ? pct : 0, false));
-                var ket = el('div', 'small mt-1', x[2] ? 'Target ' + tahun + ': ' + angka(x[2]) + ' ' + x[3] + ' (' + Math.round(pct) + '%)' : 'Target ' + tahun + ' belum diisi');
+                var ket = el('div', 'small mt-1', x[2] ? 'Target ' + capTahun + ': ' + angka(x[2]) + ' ' + x[3] + ' (' + Math.round(pct) + '%)' : 'Target ' + capTahun + ' belum diisi');
                 ket.style.color = 'var(--muted)';
                 col.appendChild(ket);
                 utama.appendChild(col);
             });
         }
 
-        var rinci = blok.querySelector('.row');
-        if (!rinci) { return; }
-        var item = tg.map(function (t) {
-            var r = perSkema[t['KODE SKEMA LSP']] || { peserta: 0, batch: 0 };
-            return { nama: t.SKEMA || r.skema || t['KODE SKEMA LSP'], p: +r.peserta || 0, b: +r.batch || 0, tp: +t['TARGET PESERTA'] || 0, tb: +t['TARGET BATCH'] || 0 };
-        }).sort(function (a, b) { return b.p - a.p; });
-        rinci.replaceChildren();
-        item.forEach(function (x) {
-            var pct = x.tp ? x.p / x.tp * 100 : 0;
-            var col = el('div', 'col-12 col-sm-6 col-lg-4');
-            var top = el('div', 'd-flex justify-content-between small mb-1');
-            top.appendChild(el('span', 'fw-semibold text-truncate me-2', judul(x.nama)));
-            var nn = el('span', '', angka(x.p) + ' / ' + angka(x.tp)); nn.style.color = 'var(--muted)'; nn.style.whiteSpace = 'nowrap';
-            top.appendChild(nn);
-            col.appendChild(top);
-            col.appendChild(bar(pct, pct < 100));
-            var ket = el('div', 'mt-1', angka(x.b) + ' dari ' + angka(x.tb) + ' batch · ' + Math.round(pct) + '% target peserta');
-            ket.style.fontSize = '0.75rem'; ket.style.color = 'var(--muted)';
-            col.appendChild(ket);
-            rinci.appendChild(col);
+        // grafik peserta per tahun (menggantikan rincian per skema)
+        var urut = Object.keys(real).map(Number).sort(function (a, b) { return a - b; });
+        var maks = urut.reduce(function (m, y) { return Math.max(m, +real[y].peserta || 0); }, 0) || 1;
+        blok.className = 'cap-chart';
+        blok.removeAttribute('aria-expanded');
+        var cols = el('div', 'cap-cols'), ys = el('div', 'cap-ys');
+        var tot = { p: 0, k: 0 };
+        urut.forEach(function (y) {
+            var x = real[y], on = y === capTahun;
+            tot.p += +x.peserta || 0; tot.k += +x.kompeten || 0;
+            var c = el('button', 'cap-col' + (on ? ' on' : '')); c.type = 'button';
+            c.setAttribute('aria-label', 'Tahun ' + y + ': ' + angka(x.peserta) + ' peserta'); c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            c.appendChild(el('span', 'cap-n', angka(x.peserta)));
+            var b = el('span', 'cap-bar'); b.style.height = Math.max(2, Math.round((+x.peserta || 0) / maks * 115)) + 'px';
+            c.appendChild(b);
+            c.addEventListener('click', function () { capTahun = y; renderCapaian(capData); });
+            cols.appendChild(c);
+            ys.appendChild(el('span', on ? 'on' : '', String(y)));
         });
+        var jdl = el('div', 'fw-bold small mb-2', 'Peserta uji kompetensi per tahun'); jdl.style.color = '#33445C';
+        var ket = el('div', 'small mt-2', 'Total ' + angka(tot.p) + ' peserta, ' + angka(tot.k) + ' kompeten'); ket.style.color = 'var(--muted)';
+        blok.replaceChildren(jdl, cols, ys, ket);
     }
 
     function renderAgenda(d) {

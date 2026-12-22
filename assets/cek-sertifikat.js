@@ -57,7 +57,8 @@
             '.cek-row{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:6px 0;border-top:1px dashed #E3E9F1}',
             '.cek-row span:first-child{color:#6B7A90;white-space:nowrap}.cek-row span:last-child{font-weight:600;color:#1F2D3D;text-align:right;word-break:break-word}',
             '.cek-note{font-size:.8rem;color:#4F5F76;background:#F6F8FB;border-radius:8px;padding:8px 10px;margin-top:10px;line-height:1.5}',
-            '.cek-doc{margin-top:12px}'
+            '.cek-doc{margin-top:12px}',
+            '.cek-nip-hint{font-size:.8rem;color:#4F5F76;border:1px dashed #C9D4E3;border-radius:8px;padding:8px 10px}'
         ];
         var st = document.createElement('style'); st.textContent = css.join('\n'); document.head.appendChild(st);
     })();
@@ -109,7 +110,18 @@
         return w;
     }
     // Satu desain untuk semua hasil (nomor maupun NIP, 1 atau lebih sertifikat).
-    function tampilkanHasil(nama, list) {
+    // Cek nomor tidak mengirim link dokumen; pemilik membukanya lewat NIP + tanggal lahir.
+    function petunjukNip() {
+        var w = el('div', 'cek-doc cek-nip-hint');
+        w.appendChild(ikon('fas fa-lock me-1'));
+        w.appendChild(document.createTextNode('Pemilik sertifikat? '));
+        var b = el('button', 'btn btn-link btn-sm p-0 align-baseline fw-semibold', 'Buka dokumen lewat NIP + tanggal lahir');
+        b.type = 'button'; b.style.fontSize = 'inherit';
+        b.addEventListener('click', function () { pilihTab(true); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        w.appendChild(b);
+        return w;
+    }
+    function tampilkanHasil(nama, list, viaNip) {
         var data = list.map(function (x) { return { x: x, st: statusKartu(x) }; });
         data.sort(function (a, b) { return (URUT[a.st.s] - URUT[b.st.s]) || String(b.x.tanggal_terbit || '').localeCompare(String(a.x.tanggal_terbit || '')); });
         var hit = {};
@@ -138,7 +150,7 @@
                 c.appendChild(baris('Tanggal terbit', 'Menunggu penerbitan'));
             }
             c.appendChild(el('div', 'cek-note', o.st.n));
-            if (terbit) { c.appendChild(tombolDokumen(x.dokumen)); }
+            if (terbit) { c.appendChild(viaNip ? tombolDokumen(x.dokumen) : petunjukNip()); }
             grid.appendChild(c);
         });
         wrap.appendChild(grid);
@@ -232,7 +244,7 @@
         tampilkanPesan('fas fa-spinner fa-spin', 'Memeriksa data sertifikat...');
         minta(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'cek_nip', nip: nip, tgl: t }) })
             .then(function (j) {
-                if (j && j.ok && j.data) { tampilkanHasil(j.data.nama, j.data.sertifikat || []); return; }
+                if (j && j.ok && j.data) { tampilkanHasil(j.data.nama, j.data.sertifikat || [], true); return; }
                 var code = j && j.code;
                 if (code === 429) { tampilkanGagal('Coba Lagi Nanti', (j && j.error) || 'Terlalu banyak percobaan. Silakan coba lagi nanti.', 'text-warning'); }
                 else if (code === 404) { tampilkanGagal('Data Tidak Cocok', 'Data tidak cocok. Periksa kembali NIP dan tanggal lahir.'); }
