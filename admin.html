@@ -75,6 +75,7 @@
   .sum-card .sc-n { font-size:1.35rem; font-weight:700; color:var(--c); line-height:1.2; }
   .w-green { --c:#198754; --b:#E8F5EE; } .w-red { --c:#DC3545; --b:#FBEAEC; } .w-yellow { --c:#C98F00; --b:#FFF6DB; }
   .w-grey { --c:#6C757D; --b:#F1F3F5; } .w-blue { --c:#0D6EFD; --b:#E7F0FF; }
+  .sesi-warn { position:fixed; right:16px; bottom:16px; z-index:2000; max-width:340px; margin:0; }
   /* grafik Ringkasan & Report */
   .rep-kpi { grid-template-columns:repeat(6,minmax(0,1fr)); }
   .rep-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
@@ -381,7 +382,7 @@ const FILTERS = {
   TUK: [{ k: 'pulau', label: 'Pulau', cols: ['PULAU'] }],
   TIMELINE: [{ k: 'tahun', label: 'Tahun', cols: ['TGL MULAI'], year: true }, { k: 'jenis', label: 'Jenis', cols: ['JENIS'] },
     { k: 'metode', label: 'Metode', cols: ['METODE'] }, { k: 'status', label: 'Status', cols: ['STATUS'] }, { k: 'web', label: 'Tampil di web', cols: ['TAMPIL DI WEB'] }],
-  TARGET: [{ k: 'skema', label: 'Skema', cols: ['KODE SKEMA LSP'] }]
+  TARGET: [{ k: 'skema', label: 'Skema', cols: ['KODE SKEMA LSP'], nama: 'SKEMA' }]
 };
 function fval(f, v) { return f.year ? String(v || '').slice(0, 4) : String(v === null || v === undefined ? '' : v).trim(); }
 function filterDefs(name, d) {
@@ -548,6 +549,13 @@ const S = { session:null, user:null, sheets:[], data:{}, view:'report', page:1, 
 const NO_AUTO_PREVIEW = ['ASESI', 'ASESOR'];
 
 // ---------- util ----------
+// append()/prepend() bawaan browser menulis null sebagai teks "null"; abaikan nilai kosong.
+['append', 'prepend'].forEach(fn => {
+  [Element.prototype, DocumentFragment.prototype].forEach(P => {
+    const asli = P[fn];
+    P[fn] = function (...k) { return asli.apply(this, k.filter(x => x !== null && x !== undefined && x !== false)); };
+  });
+});
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) for (const [k, v] of Object.entries(attrs)) {
@@ -629,9 +637,15 @@ window.addEventListener('beforeunload', e => {
 });
 window.addEventListener('offline', () => { CONN.putus = true; connDraw(); });
 window.addEventListener('online', () => { cekKoneksi(); });
+async function ping() {
+  try { const r = await fetch(CONFIG.API_URL + '?action=ping', { cache: 'no-store' }); const j = await r.json(); return !!j.ok; }
+  catch (e) { return false; }
+}
+// Gagal sekali belum dianggap putus: dicoba ulang 2 kali (jeda 5 detik) sebelum indikator merah.
 async function cekKoneksi() {
-  try { const r = await fetch(CONFIG.API_URL + '?action=ping', { cache: 'no-store' }); const j = await r.json(); CONN.putus = !j.ok; }
-  catch (e) { CONN.putus = true; }
+  let ok = await ping();
+  for (let i = 0; !ok && i < 2 && navigator.onLine !== false; i++) { await new Promise(r => setTimeout(r, 5000)); ok = await ping(); }
+  CONN.putus = !ok;
   connDraw();
 }
 setInterval(() => { if (S.session && !CONN.jalan) cekKoneksi(); }, 60000);
@@ -651,6 +665,7 @@ async function apiRaw(action, payload) {
   let j;
   try { j = await res.json(); } catch (e) { CONN.putus = true; throw new Error('Jawaban server tidak terbaca. Pastikan Web App di-deploy dengan akses "Anyone".'); }
   CONN.putus = !!(j && !j.ok && j.code >= 500);
+  if (j.ok && S.session) SESI.akhirPakai = Date.now();
   if (!j.ok) {
     if (j.code === 401 && S.session) { logout(j.error); }
     if (j.code === 428) { showChange(true); }
@@ -658,6 +673,30 @@ async function apiRaw(action, payload) {
   }
   return j.data;
 }
+
+// ---------- peringatan sesi ----------
+// Sesi habis bila 2 jam tidak dipakai, dan paling lama 6 jam sejak login. Peringatan muncul 10 menit sebelumnya.
+const SESI = { maks: 0, idle: 0, akhirPakai: 0 };
+function sesiCek() {
+  const box = $('sesi-warn');
+  if (!S.session || !SESI.maks) { if (box) box.remove(); return; }
+  const now = Date.now(), batasIdle = SESI.akhirPakai + SESI.idle, akhir = Math.min(SESI.maks, batasIdle);
+  const sisa = akhir - now;
+  if (sisa <= 0) { if (box) box.remove(); logout('Sesi sudah habis. Silakan login ulang.'); return; }
+  if (sisa > 10 * 60000) { if (box) box.remove(); return; }
+  const menit = Math.max(1, Math.ceil(sisa / 60000));
+  const karenaMaks = SESI.maks <= batasIdle;
+  const jam = new Date(akhir).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const el = box || h('div', { id: 'sesi-warn', class: 'alert alert-warning shadow sesi-warn', role: 'alert' });
+  el.textContent = '';
+  el.append(h('div', { class: 'fw-semibold' }, h('i', { class: 'fas fa-clock me-1' }), `Sesi berakhir dalam ${menit} menit (pukul ${jam})`),
+    h('div', { class: 'small mt-1', text: karenaMaks
+      ? 'Batas 6 jam sejak login. Simpan isian yang sedang dikerjakan, lalu login ulang.'
+      : 'Karena tidak ada aktivitas. Klik "Tetap masuk" untuk melanjutkan.' }),
+    karenaMaks ? null : h('button', { class: 'btn btn-sm btn-navy mt-2', type: 'button', onclick: async () => { try { await api('whoami'); el.remove(); } catch (e) {} } }, 'Tetap masuk'));
+  if (!box) document.body.append(el);
+}
+setInterval(sesiCek, 30000);
 
 // ---------- login ----------
 function loginForm(which) {
@@ -748,7 +787,8 @@ async function doSetup(e) {
 function logout(msg) {
   setKotor(false);
   if (S.session) api('logout').catch(() => {});
-  S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report';
+  S.session = null; S.user = null; S.data = {}; S.report = null; S.view = 'report'; SESI.maks = 0;
+  const sw = $('sesi-warn'); if (sw) sw.remove();
   sessionStorage.removeItem('lspbm_sesi');
   showLogin(msg);
 }
@@ -757,6 +797,7 @@ async function start() {
   try {
     const d = await api('whoami');
     S.user = d.user; S.sheets = d.sheets;
+    SESI.maks = Number(d.sesi_berakhir) || 0; SESI.idle = (Number(d.sesi_idle_menit) || 120) * 60000; SESI.akhirPakai = Date.now();
     if (S.user.wajibGanti) { showChange(true); return; }
     $('u-nama').textContent = S.user.nama;
     $('u-peran').textContent = S.user.peran + ' · ' + S.user.username;
