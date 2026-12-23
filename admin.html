@@ -226,6 +226,8 @@
   .dk-kertas .docx-wrapper > section.docx { margin-bottom:22px; }
   .ps-unit { font-size:13px; } .ps-unit summary { cursor:pointer; color:var(--navy); font-weight:600; } .ps-unit label { padding:3px 0; cursor:pointer; } .ps-unit input { flex:none; }
   .ps-seg .btn { min-width:44px; white-space:nowrap; }
+  .dropdown > .form-select { min-width:200px; } .ps-menu { width:min(360px,86vw); z-index:1055; } .ps-orang { max-height:270px; overflow-y:auto; margin-top:6px; } .ps-orang .dropdown-item { font-size:13px; white-space:normal; border-radius:6px; padding:5px 8px; } .ps-orang small { display:block; opacity:.7; font-size:11.5px; }
+  .ps-grup { position:sticky; top:0; background:#fff; font-size:11.5px; font-weight:600; color:#5b6475; padding:6px 8px 3px; }
   .dk-ttd { height:46px; max-width:130px; object-fit:contain; }
   .dk-drop { border:2px dashed #b9c4d2; border-radius:10px; text-align:center; padding:16px; background:#fafbfd; }
   .dk-drop img { max-width:220px; max-height:100px; }
@@ -1798,8 +1800,9 @@ const DOK_DAFTAR = [
   { n: '07', t: 'Surat Tugas Asesor Asesi', ttd: ['KETUA'], ket: () => `${D.sesi.length} surat, satu per sesi` },
   { n: '08', t: 'SK Penetapan Pelaksanaan', pre: 'KEP.LSP/', ttd: ['KETUA'], ket: 'Lampiran jadwal asesor' }
 ];
-const DOK_PERAN = { KETUA: 'Ketua LSP', 'MANAJER SERTIFIKASI': 'Manajer Sertifikasi', 'MANAJER MANAJEMEN MUTU': 'Manajer Manajemen Mutu', 'MANAJER ADMINISTRASI': 'Manajer Administrasi',
-  'KETUA KOMITE SKEMA': 'Ketua Komite Skema', 'KETUA KOMITE KETIDAKBERPIHAKAN': 'Ketua Komite Ketidakberpihakan', 'KOMITE TEKNIS': 'Komite Teknis', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University' };
+const DOK_PERAN = { KETUA: 'Ketua LSP', PENGARAH: 'Pengarah', 'MANAJER SERTIFIKASI': 'Manajer Sertifikasi', 'MANAJER MANAJEMEN MUTU': 'Manajer Manajemen Mutu', 'MANAJER ADMINISTRASI': 'Manajer Administrasi',
+  'KETUA KOMITE SKEMA': 'Ketua Komite Skema', 'ANGGOTA KOMITE SKEMA': 'Anggota Komite Skema', 'KETUA KOMITE KETIDAKBERPIHAKAN': 'Ketua Komite Ketidakberpihakan',
+  'ANGGOTA KOMITE KETIDAKBERPIHAKAN': 'Anggota Komite Ketidakberpihakan', 'KOMITE TEKNIS': 'Komite Teknis', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University' };
 const DOK_PERAN_DOK = { KETUA: ['01', '03', '06', '07', '08', '10', '12'], 'KEPALA TUK': ['05'], VERIFIKATOR: ['04', '05'], PENYETUJU: ['02'], 'MANAJER ADMINISTRASI': ['09'], 'KOMITE TEKNIS': ['11'] };
 // Daftar periksa (dokumen 04) dibedakan per skema dan pengalaman asesi.
 const DOK_ALAMI = { BERPENGALAMAN: 'Berpengalaman', 'BELUM BERPENGALAMAN': 'Belum berpengalaman' };
@@ -2977,11 +2980,58 @@ const PSC_DAFTAR = [
   { n: '12', t: 'SK Penetapan Kelulusan', pre: 'KEP.LSP/', ket: 'Merujuk surat 07, 09, 10, dan 11' }
 ];
 const PSC_HASIL = { K: 'Kompeten', BK: 'Belum kompeten', TH: 'Tidak hadir' };
-// Yang boleh dipilih sebagai anggota Komite Teknis: peran Komite Teknis dan pejabat struktur LSP
-const PSC_KOMITE = ['KOMITE TEKNIS', 'MANAJER SERTIFIKASI', 'MANAJER MANAJEMEN MUTU', 'KETUA KOMITE SKEMA', 'KETUA KOMITE KETIDAKBERPIHAKAN'];
+// Struktur organisasi LSP: boleh dipilih sebagai anggota Komite Teknis, selain semua asesor
+const PSC_KOMITE = ['KETUA', 'PENGARAH', 'MANAJER SERTIFIKASI', 'MANAJER MANAJEMEN MUTU', 'MANAJER ADMINISTRASI', 'KETUA KOMITE SKEMA', 'ANGGOTA KOMITE SKEMA', 'KETUA KOMITE KETIDAKBERPIHAKAN', 'ANGGOTA KOMITE KETIDAKBERPIHAKAN', 'KOMITE TEKNIS'];
 const pscOrang = peran => D.init.pejabat.filter(x => x.PERAN.some(p => peran.includes(p)));
-// Nama yang sama dua kali di daftar dibedakan dengan jabatannya
-const pscLabel = (o, list) => o.NAMA + (list.filter(x => x.NAMA === o.NAMA).length > 1 && o.JABATAN ? ` (${o.JABATAN})` : '');
+// Anggota komite: ID pejabat, atau "MET:<nomor MET>" untuk asesor. Aturan pencocokannya sama dengan pascaSama_ di Pasca.gs.
+const pscRapi = s => String(s === null || s === undefined ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const pscMet = id => String(id || '').startsWith('MET:') ? id.slice(4) : '';
+function pscSama(p, met) {
+  if (/\d/.test(p.MET)) return pscRapi(p.MET) === pscRapi(met);
+  const A = D.init.asesor, a = A[met] ? pscRapi(A[met].n) : '';
+  return !!a && a === pscRapi(p.NAMA) && Object.values(A).filter(x => pscRapi(x.n) === a).length === 1;
+}
+const pscBatch = () => [...new Set(P.jadwal.map(r => r['MET ASESOR']).filter(Boolean))];
+function pscAnggota(x) {
+  const met = pscMet(x.id);
+  if (!met) { const p = pejabat(x.id); return p && { nama: p.NAMA, jabatan: p.JABATAN, ttd: p.ada_ttd }; }
+  const n = String((D.init.asesor[met] || {}).n || x.nama || met);
+  return { nama: n === n.toUpperCase() && n !== met ? pscNama(n) : n, jabatan: 'Asesor Kompetensi', ttd: D.init.pejabat.some(p => p.ada_ttd && pscSama(p, met)) };
+}
+// Alasan seseorang tidak bisa menjadi anggota komite di batch ini; '' bila bisa
+function pscHalang(id) {
+  const met = pscMet(id), p = pejabat(id), tugas = pscBatch(), a = D.init.asesor[met];
+  if (met ? tugas.includes(met) : p && tugas.some(m => pscSama(p, m))) return 'bertugas sebagai asesor di batch ini';
+  if (met ? !a : !p) return 'tidak ada lagi di data';
+  return a && String(a.st).trim().toUpperCase() === 'EXPIRED' ? 'sertifikat asesornya sudah expired' : '';
+}
+// Pilihan anggota komite dengan kotak pencarian
+function pscPilihOrang(x, i, ganti) {
+  const kini = x.id ? pscAnggota(x) : null, halang = x.id ? pscHalang(x.id) : '';
+  const btn = h('button', { class: 'form-select form-select-sm text-start text-truncate', type: 'button', 'data-bs-toggle': 'dropdown', 'aria-label': 'Nama anggota ' + (i + 1) + (kini ? ': ' + kini.nama : ''), 'aria-expanded': 'false' }, kini ? kini.nama : x.id ? '(tidak ditemukan)' : 'Pilih…');
+  const cari = h('input', { class: 'form-control form-control-sm', placeholder: 'Cari nama atau nomor MET…', 'aria-label': 'Cari anggota komite' }), daftar = h('div', { class: 'ps-orang' });
+  const menu = h('div', { class: 'dropdown-menu p-2 shadow ps-menu' }, cari, daftar);
+  let isi = [];
+  const siapkan = () => {
+    const A = D.init.asesor, lain = new Set(P.d.KOMITE.filter(y => y !== x && y.id).map(y => pscRapi((pscAnggota(y) || {}).nama)));
+    const semua = pscOrang(PSC_KOMITE), boleh = o => o.id === x.id || !lain.has(pscRapi(o.nama)) && !pscHalang(o.id);
+    const struktur = semua.map(p => ({ id: p.ID, nama: p.NAMA, ket: p.JABATAN }));
+    const asesor = Object.keys(A).filter(m => !semua.some(p => pscSama(p, m))).map(m => ({ id: 'MET:' + m, nama: pscAnggota({ id: 'MET:' + m }).nama, ket: m })).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    isi = [['Struktur organisasi', struktur.filter(boleh)], ['Asesor', asesor.filter(boleh)]];
+  };
+  const gambar = () => {
+    const q = cari.value.trim().toLowerCase(), ada = isi.map(([t, l]) => [t, l.filter(o => !q || `${o.nama} ${o.ket}`.toLowerCase().includes(q))]).filter(([, l]) => l.length);
+    daftar.replaceChildren(...(ada.length ? ada.flatMap(([t, l]) => [h('div', { class: 'ps-grup', text: `${t} (${l.length})` })].concat(l.map(o => h('button', { type: 'button', class: 'dropdown-item' + (o.id === x.id ? ' active' : ''), onclick: () => ganti(o) }, o.nama, h('small', { text: o.ket })))))
+      : [h('div', { class: 'small text-muted p-2', text: 'Tidak ada yang cocok. Asesor yang bertugas di batch ini, yang expired, dan yang sudah dipilih tidak ditampilkan.' })]));
+  };
+  cari.addEventListener('input', gambar);
+  cari.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = daftar.querySelector('button'); if (b && cari.value.trim()) b.click(); } });
+  btn.addEventListener('show.bs.dropdown', () => { cari.value = ''; siapkan(); gambar(); });
+  btn.addEventListener('shown.bs.dropdown', () => cari.focus());
+  const wadah = h('div', { class: 'dropdown' }, btn, menu, halang ? h('div', { class: 'small text-danger mt-1' }, h('i', { class: 'fas fa-triangle-exclamation me-1' }), halang[0].toUpperCase() + halang.slice(1)) : null);
+  new bootstrap.Dropdown(btn, { autoClose: true, popperConfig: c => Object.assign(c, { strategy: 'fixed' }) });
+  return wadah;
+}
 const P = {};
 function pscReset() { Object.keys(P).forEach(k => delete P[k]); Object.assign(P, { tab: 'keg', siap: false, list: [], unit: [], org: [], keg: null, jadwal: [], d: null, hasil: {}, step: 1, dok: '09', pilih: PSC_DAFTAR.map(x => x.n), kotor: false, basi: false, tpl: null, ttd: {}, ubahPleno: false }); }
 pscReset();
@@ -3018,7 +3068,7 @@ async function viewPasca(paksa) {
   const main = $('main'), tunggu = t => { main.textContent = ''; main.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), t)); };
   if (!P.siap || paksa) {
     tunggu('Memuat data…');
-    try { const r = await api('pasca_init'); if (!D.keg && !dokAdaKotor()) D.init = r.dok; else D.init = D.init || r.dok; P.list = r.pasca; P.unit = r.unit; P.org = r.organisasi.map(pscOrg); P.siap = true; }
+    try { const r = await api('pasca_init'); if (!D.keg && !dokAdaKotor()) D.init = r.dok; else D.init = D.init || r.dok; P.list = r.pasca; P.unit = r.unit; P.lama = !(r.versi >= 2); P.org = r.organisasi.map(pscOrg); P.siap = true; }
     catch (e) { if (S.view === 'pasca') { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: /Aksi tidak dikenal/.test(e.message) ? 'Bagian server untuk menu ini belum terpasang. Pasang Pasca.gs dan TemplatePasca.gs di Apps Script, lalu deploy versi baru.' : e.message })); } return; }
   }
   if (P.keg && P.basi) {   // jadwal di Pra Asesmen baru diubah: ambil lagi, isian hasil tetap
@@ -3031,11 +3081,12 @@ async function viewPasca(paksa) {
   main.append(h('h4', { class: 'fw-bold mb-3' }, h('i', { class: 'fas fa-file-circle-check me-2', style: 'color:var(--navy)' }), 'Dokumen Pasca Asesmen'));
   const tab = (id, t) => h('button', { type: 'button', class: P.tab === id ? 'on' : '', onclick: () => { P.tab = id; viewPasca(); } }, t);
   const box = h('div', { id: 'ps-box' }); main.append(h('div', { class: 'dk-tabs' }, tab('keg', 'Kegiatan'), tab('pej', 'Pejabat & tanda tangan')), box);
+  if (P.lama && P.tab === 'keg') box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Pasca.gs di Apps Script belum versi terbaru, jadi catatan BK dan asesor sebagai anggota komite belum bisa disimpan. Ganti isi Pasca.gs, lalu deploy versi baru.'));
   if (P.tab === 'pej') dokPejabat(box); else if (P.keg) pscEditor(box); else pscDaftar(box);
 }
 
 function pscDaftar(box) {
-  const kurang = [[['MANAJER ADMINISTRASI'], 'Manajer Administrasi'], [PSC_KOMITE, 'Komite Teknis']].filter(([p]) => !pscOrang(p).length).map(x => x[1]);
+  const kurang = [[['MANAJER ADMINISTRASI'], 'Manajer Administrasi']].filter(([p]) => !pscOrang(p).length).map(x => x[1]);
   if (kurang.length) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), `Belum ada pejabat dengan peran ${kurang.join(' dan ')}. `, isSuper() ? 'Tambahkan di tab Pejabat & tanda tangan.' : 'Minta Superadmin menambahkannya.'));
   const list = D.init.kegiatan.slice().sort((a, b) => ((b.ringkas.tanggal[0] || '') + b.DIUBAH).localeCompare((a.ringkas.tanggal[0] || '') + a.DIUBAH));
   const status = k => {
@@ -3066,10 +3117,10 @@ async function pscBuka(id) {
 function pscBaru() {
   const akhir = P.list.slice().sort((a, b) => (b.DIUBAH || '').localeCompare(a.DIUBAH || ''))[0] || {}, ada = id => pejabat(id) ? id : '';
   const satu = D.init.pejabat.filter(x => x.PERAN.includes('MANAJER ADMINISTRASI'));
-  // orangnya sama dengan kegiatan terakhir (atau semua yang berperan Komite Teknis), urutannya mengikuti tab Pejabat
-  let komite = (akhir.KOMITE || []).filter(x => ada(x.id)).map(x => Object.assign({}, x));
-  if (!komite.length) komite = pscOrang(['KOMITE TEKNIS']).map(x => ({ id: x.ID, unit: x.JABATAN, peran: '' }));
-  const no = x => D.init.pejabat.findIndex(p => p.ID === x.id);
+  // orangnya sama dengan kegiatan terakhir (atau semua yang berperan Komite Teknis), selain yang menjadi asesor di batch ini; urutannya mengikuti tab Pejabat, lalu asesor
+  let komite = (akhir.KOMITE || []).filter(x => x.id && !pscHalang(x.id)).map(x => Object.assign({}, x));
+  if (!komite.length) komite = pscOrang(['KOMITE TEKNIS']).filter(x => !pscHalang(x.ID)).map(x => ({ id: x.ID, unit: x.JABATAN, peran: '' }));
+  const no = x => pscMet(x.id) ? 1e6 : D.init.pejabat.findIndex(p => p.ID === x.id);
   komite.sort((a, b) => no(a) - no(b)).forEach((x, i) => { x.peran = i ? (/^(ketua komite)?$/i.test(x.peran) ? 'Anggota' : x.peran) : 'Ketua Komite'; });
   const k = P.keg, tgl = P.jadwal.map(r => r.TANGGAL).filter(Boolean).sort();
   const d = { 'ID KEGIATAN': k.ID, VERSI: '', ORGANISASI: akhir.ORGANISASI || 'PT Bank Mandiri', 'SKEMA DI TABEL': pscSkema(k['SKEMA DI SURAT']), 'TANGGAL RAPAT': '', 'JAM RAPAT': akhir['JAM RAPAT'] || '08.00 WIB',
@@ -3143,8 +3194,8 @@ function pscLangkah1(box) {
     const x = pscHasil(a);
     tr.replaceChildren(h('td', { class: 'd-none d-md-table-cell', style: 'width:70px', text: a.jam }),
       h('td', { style: 'width:32%' }, h('span', { class: 'fw-semibold', text: a.nama || '(nama kosong)' }), h('div', { class: 'small text-muted' }, a.nip || 'NIP belum diisi', h('span', { class: 'd-md-none', text: a.jam ? ' · jam ' + a.jam : '' }))),
-      h('td', { style: 'width:230px' }, pscPilih('ps-h' + i, x.h, ['K', 'BK', 'TH'], 'Hasil ' + a.nama, v => { x.h = v; if (v === 'TH' || v === x.ph && v === 'K') { x.ph = ''; x.punit = []; } ubah(); gambarBaris(tr, a, i); })),
-      h('td', null, x.h === 'BK' ? pscPilihUnit(x.unit, !x.unit.length) : x.h === 'TH' ? pscInput(x, 'ket', { class: 'form-control form-control-sm', placeholder: 'Alasan (boleh kosong)', 'aria-label': 'Alasan tidak hadir', maxlength: 120 }) : h('span', { class: 'small text-muted', text: PSC_HASIL[x.h] || '' })));
+      h('td', { style: 'width:230px' }, pscPilih('ps-h' + i, x.h, ['K', 'BK', 'TH'], 'Hasil ' + a.nama, v => { if (x.h !== v) x.ket = ''; x.h = v; if (v === 'TH' || v === x.ph && v === 'K') { x.ph = ''; x.punit = []; } ubah(); gambarBaris(tr, a, i); })),
+      h('td', null, x.h === 'BK' ? [pscPilihUnit(x.unit, !x.unit.length), pscInput(x, 'ket', { class: 'form-control form-control-sm mt-2', placeholder: 'Catatan/alasan lain (boleh kosong, tampil di dokumen 09)', 'aria-label': 'Catatan BK ' + a.nama, maxlength: 300 })] : x.h === 'TH' ? pscInput(x, 'ket', { class: 'form-control form-control-sm', placeholder: 'Alasan (boleh kosong)', 'aria-label': 'Alasan tidak hadir', maxlength: 120 }) : h('span', { class: 'small text-muted', text: PSC_HASIL[x.h] || '' })));
     return tr;
   };
   pscHari().forEach((H, hi) => {
@@ -3159,13 +3210,13 @@ function pscLangkah1(box) {
 
 // --- langkah 2: rapat pleno
 function pscLangkah2(box) {
-  const d = P.d, tb = h('tbody'), orang = pscOrang(PSC_KOMITE);
+  const d = P.d, tb = h('tbody');
   const gambar = () => tb.replaceChildren(...(d.KOMITE.length ? d.KOMITE.map((x, i) => {
-    const p = pejabat(x.id), pilih = orang.concat(p && !orang.includes(p) ? [p] : []), beri = (key, label, attrs) => pscInput(x, key, Object.assign({ class: 'form-control form-control-sm', 'aria-label': `${label} anggota ${i + 1}` }, attrs));
+    const p = x.id ? pscAnggota(x) : null, beri = (key, label, attrs) => pscInput(x, key, Object.assign({ class: 'form-control form-control-sm', 'aria-label': `${label} anggota ${i + 1}` }, attrs));
     return h('tr', null, h('td', { class: 'd-none d-md-table-cell', text: String(i + 1) }),
-      h('td', { 'data-label': 'Nama pegawai' }, h('select', { class: 'form-select form-select-sm', 'aria-label': 'Nama anggota ' + (i + 1), onchange: e => { x.id = e.target.value; x.unit = (pejabat(x.id) || {}).JABATAN || ''; pscKotor(); gambar(); } }, h('option', { value: '', text: 'Pilih…' }), pilih.map(o => h('option', { value: o.ID, text: pscLabel(o, pilih), selected: o.ID === x.id })))),
+      h('td', { 'data-label': 'Nama pegawai' }, pscPilihOrang(x, i, o => { x.id = o.id; x.unit = pscAnggota(x).jabatan; pscKotor(); gambar(); })),
       h('td', { 'data-label': 'Unit kerja LSP' }, beri('unit', 'Unit kerja', { maxlength: 80 })), h('td', { 'data-label': 'Bertugas sebagai' }, beri('peran', 'Tugas', { maxlength: 40, list: 'ps-peran' })),
-      h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p && p.ada_ttd ? 'success' : 'secondary'), text: p && p.ada_ttd ? 'Ada' : 'Belum ada' })),
+      h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p && p.ttd ? 'success' : 'secondary'), text: p && p.ttd ? 'Ada' : 'Belum ada' })),
       h('td', { class: 'text-end' }, h('button', { class: 'btn btn-sm text-danger', type: 'button', 'aria-label': 'Hapus anggota ' + (i + 1), onclick: () => { d.KOMITE.splice(i, 1); pscKotor(); gambar(); } }, h('i', { class: 'fas fa-trash' }))));
   }) : [h('tr', null, h('td', { colspan: 6, class: 'text-center text-muted py-3', text: 'Belum ada anggota komite.' }))]));
   gambar();
@@ -3173,14 +3224,15 @@ function pscLangkah2(box) {
   const pilihMan = h('select', { class: 'form-select', onchange: e => { d.MANAJER = e.target.value; pscKotor(); } }, h('option', { value: '', text: 'Pilih…' }), man.map(o => h('option', { value: o.ID, text: o.NAMA, selected: o.ID === d.MANAJER })));
   box.append(h('div', { class: 'dk-card' }, h('h6', { text: 'Jadwal rapat pleno' }), h('div', { class: 'row g-3' }, dokField('Tanggal rapat', pscInput(d, 'TANGGAL RAPAT', { type: 'date' }), 'col-6 col-md-3'), dokField('Waktu mulai', pscInput(d, 'JAM RAPAT', { maxlength: 40, placeholder: '08.00 WIB' }), 'col-6 col-md-3'), dokField('Tempat', pscInput(d, 'TEMPAT RAPAT', { maxlength: 200 }), 'col-md-6'))),
     h('div', { class: 'dk-card p-0 overflow-hidden' }, h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Komite Teknis' }), h('button', { class: 'btn btn-sm btn-outline-secondary ms-auto', type: 'button', onclick: () => { d.KOMITE.push({ id: '', unit: '', peran: d.KOMITE.length ? 'Anggota' : 'Ketua Komite' }); pscKotor(); gambar(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah')),
-      h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Nama pegawai', 'Unit kerja LSP', 'Bertugas sebagai', 'Tanda tangan', ''].map(x => h('th', { text: x })))), tb), h('datalist', { id: 'ps-peran' }, ['Ketua Komite', 'Anggota'].map(x => h('option', { value: x })))),
+      h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Nama pegawai', 'Unit kerja LSP', 'Bertugas sebagai', 'Tanda tangan', ''].map(x => h('th', { text: x })))), tb), h('datalist', { id: 'ps-peran' }, ['Ketua Komite', 'Anggota'].map(x => h('option', { value: x }))),
+      h('div', { class: 'small text-muted px-3 py-2', text: 'Bisa dari struktur organisasi atau asesor. Yang bertugas sebagai asesor di batch ini dan asesor yang expired tidak ditampilkan.' })),
     h('div', { class: 'dk-card' }, h('h6', { text: 'Penanda tangan berita acara 09' }), h('div', { class: 'row g-3' }, dokField('Manajer Administrasi', pilihMan, 'col-md-6'))));
   // hasil pleno: awalnya sama dengan rekomendasi asesor
   const kartu = h('div'), daftar = h('div');
   const hitung = () => { const n = pscHitung(); kartu.replaceChildren(pscKartu([['Kompeten', n.K], ['BK', n.BK], ['Tidak hadir', n.TH], ['Berbeda dari asesor', n.beda], ['Belum diisi', n.kosong, n.kosong]])); };
   const baris = (tr, a, i) => {
     const x = pscHasil(a), z = pscAkhir(x);
-    tr.replaceChildren(h('td', { style: 'width:36%' }, h('span', { class: 'fw-semibold', text: a.nama }), h('div', { class: 'small text-muted', text: 'Asesor: ' + (x.h === 'BK' ? 'BK' + (x.unit.length ? ` (${x.unit.join(', ')})` : '') : PSC_HASIL[x.h] || 'belum diisi') })),
+    tr.replaceChildren(h('td', { style: 'width:36%' }, h('span', { class: 'fw-semibold', text: a.nama }), h('div', { class: 'small text-muted', text: 'Asesor: ' + (x.h === 'BK' ? 'BK' + (x.unit.length ? ` (${x.unit.join(', ')})` : '') + (x.ket.trim() ? `. Catatan: ${x.ket.trim()}` : '') : PSC_HASIL[x.h] || 'belum diisi') })),
       h('td', { style: 'width:150px' }, pscPilih('ps-p' + i, z.h, ['K', 'BK'], 'Keputusan pleno ' + a.nama, v => { if (v === x.h) { x.ph = ''; x.punit = []; } else { x.ph = v; x.punit = []; } pscKotor(); hitung(); baris(tr, a, i); })),
       h('td', null, x.ph ? h('div', { class: 'small text-warning-emphasis mb-1' }, h('i', { class: 'fas fa-pen me-1' }), 'Berbeda dari rekomendasi asesor') : null, x.ph === 'BK' ? pscPilihUnit(x.punit, !x.punit.length) : null));
     return tr;
@@ -3206,19 +3258,19 @@ function pscData() {
     PESERTA: H.asesor.flatMap((x, i) => x.asesi.map(a => ({ NO: String(i + 1), MET: x.met, ASESOR: x.nama.toUpperCase(), G_ASESOR: String(i), NIP: a.nip, ASESI: a.nama.toUpperCase(), JAM: a.jam }))) }));
   const semua = pscAsesi().map(a => ({ a, x: pscHasil(a) })), org = d.ORGANISASI;
   const baris = (nama, z, ket, i) => ({ NO: String(i + 1), NAMA: nama, ORG: org, SKEMA_T: v.SKEMA_T, G_SEMUA: '1', K: z.h === 'K' ? 'K' : '', BK: z.h === 'BK' ? 'BK' : '', KET: ket });
-  v.HASIL_09 = semua.map(({ a, x }, i) => baris(pscNama(a.nama), x, x.h === 'BK' ? x.unit.join('; ') : x.h === 'TH' ? 'Tidak hadir' + (x.ket.trim() ? ` (${x.ket.trim()})` : '') : '', i));
+  v.HASIL_09 = semua.map(({ a, x }, i) => baris(pscNama(a.nama), x, x.h === 'BK' ? x.unit.concat(x.ket.trim() ? (x.unit.length ? 'Catatan: ' : '') + x.ket.trim() : []).join('; ') : x.h === 'TH' ? 'Tidak hadir' + (x.ket.trim() ? ` (${x.ket.trim()})` : '') : '', i));
   const hadir = semua.filter(({ x }) => x.h !== 'TH').map(({ a, x }) => ({ a, z: pscAkhir(x) }));
   v.HASIL_11 = hadir.map(({ a, z }, i) => baris(a.nama.toUpperCase(), z, z.h === 'BK' ? z.unit.join('; ') : '', i));
   const daftar = h1 => { const l = hadir.filter(({ z }) => z.h === h1); return l.length ? l.map(({ a }, i) => ({ NO: String(i + 1), ASESI: a.nama.toUpperCase(), ORG: org, SKEMA_T: v.SKEMA_T, G_SEMUA: '1' })) : [{ NO: '1', ASESI: '-', ORG: '-', SKEMA_T: '-', G_SEMUA: '1' }]; };
   v.LULUS = daftar('K'); v.BELUM = daftar('BK');
   const n = pscHitung(), strip = x => x ? String(x) : '-';
   Object.assign(v, { JML_UNDANG: strip(n.semua), JML_HADIR: strip(n.hadir), JML_TIDAK: strip(n.TH), JML_K: String(n.K), JML_BK: String(n.BK) });
-  v.KOMITE = d.KOMITE.filter(x => x.id).map((x, i) => ({ NO: String(i + 1), NAMA: orang(x.id).NAMA, UNIT: x.unit, PERAN: x.peran, TTD: 'KOMITE' + x.id }));
+  v.KOMITE = d.KOMITE.filter(x => x.id).map((x, i) => ({ NO: String(i + 1), NAMA: (pscAnggota(x) || { nama: '' }).nama, UNIT: x.unit, PERAN: x.peran, TTD: 'KOMITE' + i }));
   v.ST_ASESOR = [...new Set(P.jadwal.filter(r => r['NIP ASESI'] || r['NAMA ASESI']).map(r => `${nomor('MUG.LSP/ST.', r['NOMOR SURAT'], r['TANGGAL SURAT'] || r.TANGGAL)} tanggal ${tgl(r['TANGGAL SURAT'])}`))];
   return v;
 }
 async function pscBuat(n, gambar) {
-  const d = P.d, siapa = { '09': [['MANAJER', d.MANAJER]], '10': [['KETUA', P.keg.KETUA]], '11': d.KOMITE.filter(x => x.id).map(x => ['KOMITE' + x.id, x.id]), '12': [['KETUA', P.keg.KETUA]] }[n];
+  const d = P.d, siapa = { '09': [['MANAJER', d.MANAJER]], '10': [['KETUA', P.keg.KETUA]], '11': d.KOMITE.filter(x => x.id).map((x, i) => ['KOMITE' + i, x.id]), '12': [['KETUA', P.keg.KETUA]] }[n];
   return dokRakit(P.tpl.dokumen[n], P.tpl.logo, pscData(), d.DOKUMEN[n].ttd === 'GAMBAR' ? siapa.map(([key, id]) => [key, gambar[id]]) : [], null, n === '11' ? .8 : 1);
 }
 async function pscSiap() { await dokSiapWord(); if (!P.tpl) P.tpl = await api('pasca_template'); }
@@ -3238,8 +3290,9 @@ async function pscUnduh(ns, tombol) {
 function pscCek() {
   const d = P.d, o = [], n = pscHitung(), semua = pscAsesi();
   if (n.kosong) o.push(`Hasil uji belum diisi untuk ${n.kosong} asesi`);
-  const tanpa = semua.filter(a => { const z = pscAkhir(pscHasil(a)); return z.h === 'BK' && !z.unit.length; });
-  if (tanpa.length) o.push('Unit BK belum dipilih: ' + tanpa.map(a => a.nama).join(', '));
+  const tanpa = semua.filter(a => { const z = pscAkhir(pscHasil(a)); return z.h === 'BK' && !z.unit.length; }), cat = tanpa.filter(a => { const x = pscHasil(a); return x.h === 'BK' && x.ket.trim(); });
+  if (tanpa.length > cat.length) o.push('Unit BK belum dipilih: ' + tanpa.filter(a => !cat.includes(a)).map(a => a.nama).join(', '));
+  if (cat.length) o.push('Keterangan di dokumen 11 kosong karena unit BK belum dipilih (catatan hanya tampil di 09): ' + cat.map(a => a.nama).join(', '));
   if (!d.ORGANISASI.trim()) o.push('Organisasi asesi belum diisi');
   if (!d['TANGGAL RAPAT']) o.push('Tanggal rapat pleno belum diisi');
   const uji = semua.map(a => a.tanggal).filter(Boolean).sort().pop();
@@ -3248,6 +3301,7 @@ function pscCek() {
   if (d.DOKUMEN['12'].tgl && d['TANGGAL RAPAT'] && d.DOKUMEN['12'].tgl < d['TANGGAL RAPAT']) o.push('Tanggal SK 12 sebelum tanggal rapat pleno');
   if (!d.KOMITE.some(x => x.id)) o.push('Anggota Komite Teknis belum dipilih');
   const ids = d.KOMITE.map(x => x.id).filter(Boolean); if (new Set(ids).size < ids.length) o.push('Ada anggota komite yang dipilih dua kali');
+  d.KOMITE.forEach(x => { const t = x.id && pscHalang(x.id); if (t) o.push(`Anggota komite ${(pscAnggota(x) || { nama: '' }).nama}: ${t}`); });
   if (!pejabat(d.MANAJER)) o.push('Manajer Administrasi (penanda tangan 09) belum dipilih');
   if (!pejabat(P.keg.KETUA)) o.push('Ketua LSP belum dipilih di Pra Asesmen');
   const no = PSC_DAFTAR.filter(x => x.pre && !d.DOKUMEN[x.n].no.trim()).map(x => x.n), t = PSC_DAFTAR.filter(x => !pscTglDok(x.n)).map(x => x.n);
@@ -3255,7 +3309,7 @@ function pscCek() {
   if (t.length) o.push('Tanggal surat belum diisi: ' + t.join(', '));
   if (P.jadwal.some(r => (r['NIP ASESI'] || r['NAMA ASESI']) && !r['NOMOR SURAT'])) o.push('Ada nomor surat tugas asesor (07) yang kosong, jadi di SK 12 juga kosong');
   const st = d.DOKUMEN['10'].no.trim(); if (st && P.jadwal.some(r => r['NOMOR SURAT'] === st)) o.push(`Nomor MUG.LSP/ST.${st} sudah dipakai surat tugas asesor (07)`);
-  const kurang = new Set(); PSC_DAFTAR.filter(x => d.DOKUMEN[x.n].ttd === 'GAMBAR').forEach(x => ({ '09': [d.MANAJER], '10': [P.keg.KETUA], '11': ids, '12': [P.keg.KETUA] })[x.n].forEach(id => { const p = pejabat(id); if (p && !p.ada_ttd) kurang.add(p.NAMA); }));
+  const kurang = new Set(); PSC_DAFTAR.filter(x => d.DOKUMEN[x.n].ttd === 'GAMBAR').forEach(x => ({ '09': [d.MANAJER], '10': [P.keg.KETUA], '11': ids, '12': [P.keg.KETUA] })[x.n].forEach(id => { const p = id && pscAnggota({ id }); if (p && !p.ttd) kurang.add(p.nama); }));
   if (kurang.size) o.push('Gambar tanda tangan belum diunggah: ' + [...kurang].join(', '));
   return o;
 }
