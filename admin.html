@@ -2551,6 +2551,95 @@ function dokData() {
 }
 const NS_W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 /** Mengisi satu document.xml. ttd: { KETUA: {rid, cx, cy}, … } hanya untuk penanda tangan yang gambarnya dipakai. */
+// ---------- tata letak dokumen Word 01-12 ----------
+// Template tidak perlu ditempel ulang: huruf dan tabel diseragamkan di sini, sebelum isian dimasukkan.
+// Isi surat dan tabel Calibri 11 (dokumen 04: 10). Judul surat, kop, dan catatan kaki memakai ukuran di template.
+const DOK_UKURAN = { '04': 20 };   // setengah poin; dokumen lain 22
+// Lebar kolom (twip) per tabel, dikenali dari penanda baris berulangnya
+const DOK_LEBAR = {
+  '04': { PRASARANA: [460, 1500, 2904, 740, 760, 640, 720, 1350], SARANA: [420, 2000, 2302, 1180, 720, 700, 640, 680, 1000], BAHAN: [420, 2000, 2302, 1180, 720, 700, 640, 680, 1000] },
+  '03': { RUANG: [620, 1149, 1806, 1337, 3177, 2025] }, '06': { RUANG: [620, 1153, 1772, 1320, 3352, 1618] },
+  '07': { PESERTA: [460, 1660, 1600, 1270, 1784, 950, 1120, 790] },
+  '08': { PENUGASAN: [480, 1050, 1760, 2080, 1430, 1276, 1552] },
+  '09': { HASIL_09: [470, 2450, 1170, 1400, 480, 500, 2452] },
+  '11': { HASIL_11: [470, 2450, 1170, 1400, 480, 500, 2452] }
+};
+// Urutan elemen yang diwajibkan format Word
+const DOK_URUT = {
+  pPr: 'pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange'.split(' '),
+  rPr: 'rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath'.split(' '),
+  tcPr: 'cnfStyle tcW gridSpan hMerge vMerge tcBorders shd noWrap tcMar textDirection tcFitText vAlign hideMark'.split(' '),
+  tblPr: 'tblStyle tblpPr tblOverlap bidiVisual tblStyleRowBandSize tblStyleColBandSize tblW jc tblCellSpacing tblInd tblBorders shd tblLayout tblCellMar tblLook'.split(' ')
+};
+function dokTata(xml, n) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Template Word rusak.');
+  const anak = (e, nm) => [...e.children].filter(c => c.localName === nm), semua = (e, nm) => [...e.getElementsByTagNameNS(NS_W, nm)];
+  const teks = e => semua(e, 't').map(t => t.textContent).join(''), val = (e, a) => e ? e.getAttributeNS(NS_W, a) : null;
+  const w = nm => doc.createElementNS(NS_W, 'w:' + nm);
+  const pr = (e, nm) => { let p = anak(e, nm)[0]; if (!p) { p = w(nm); const ex = nm === 'tblPr' ? null : anak(e, 'tblPrEx')[0]; if (ex) ex.after(p); else e.prepend(p); } return p; };
+  // memasang satu pengaturan di tempat yang benar; pengaturan lama diganti
+  const pasang = (p, nm, attrs) => {
+    anak(p, nm).forEach(x => x.remove());
+    const e = w(nm), ur = DOK_URUT[p.localName], i = ur.indexOf(nm);
+    Object.entries(attrs || {}).forEach(([k, v]) => e.setAttributeNS(NS_W, 'w:' + k, String(v)));
+    const sesudah = [...p.children].find(x => ur.indexOf(x.localName) > i); if (sesudah) sesudah.before(e); else p.append(e);
+    return e;
+  };
+  const ukuran = DOK_UKURAN[n] || 22, jarak = n === '04' ? 10 : 40;
+  const huruf = (rp, besar) => {
+    if (/wingdings|symbol/i.test(val(anak(rp, 'rFonts')[0], 'ascii') || '')) return;
+    pasang(rp, 'rFonts', { ascii: 'Calibri', hAnsi: 'Calibri', eastAsia: 'Calibri', cs: 'Calibri' });
+    if (besar) { pasang(rp, 'sz', { val: besar }); pasang(rp, 'szCs', { val: besar }); }
+  };
+  // --- judul: paragraf huruf besar (dan nomornya) di awal surat
+  const biasa = new Set(), body = semua(doc, 'body')[0], wadah = semua(doc, 'p').length && anak(body, 'dokblok')[0] === body.firstElementChild ? body.firstElementChild : body;
+  for (const e of wadah.children) {
+    if (e.localName !== 'p') break;
+    const t = teks(e).replace(/\([^)]*\)/g, '').trim();
+    if (t && !(/[A-Z]{3}/.test(t) && t === t.toUpperCase()) && !(/^(No\.?|Nomor)\s*\[\[/i.test(t) && biasa.size)) break;
+    biasa.add(e);
+  }
+  semua(doc, 'p').forEach(p => {
+    const t = teks(p), kaki = t.startsWith('*Keterangan diisi'), besar = biasa.has(p) || kaki ? 0 : ukuran;
+    if (kaki) { const a = semua(p, 't').pop(); a.textContent = a.textContent.trimEnd() + ' dan/atau alasan lain'; a.setAttribute('xml:space', 'preserve'); }
+    const pp = pr(p, 'pPr'), tanda = anak(pp, 'rPr')[0] || pasang(pp, 'rPr'), kini = +val(anak(tanda, 'sz')[0], 'val');
+    huruf(tanda, !t && kini && kini < ukuran ? 0 : besar);   // paragraf kosong yang sengaja kecil tetap kecil
+    semua(p, 'r').forEach(r => huruf(pr(r, 'rPr'), besar));
+  });
+  // --- tabel data bergaris: rata tengah kiri-kanan dan atas-bawah
+  semua(doc, 'tbl').forEach(tbl => {
+    const ulang = semua(tbl, 'tr').map(r => r.getAttribute('dok-ulang')).find(Boolean) || '', tp = anak(tbl, 'tblPr')[0], garis = anak(tp, 'tblBorders')[0];
+    const bergaris = ulang || garis && val(anak(garis, 'top')[0], 'val') === 'single';
+    if (!bergaris || semua(tbl, 'p').some(p => (p.getAttribute('dok-ttd') || '').startsWith('@'))) return;   // tabel tanda tangan Komite Teknis tidak diubah
+    semua(tbl, 'trHeight').forEach(x => { x.removeAttributeNS(NS_W, 'hRule'); if (n === '04' && val(x, 'val') > 340) x.setAttributeNS(NS_W, 'w:val', '340'); });   // baris boleh meninggi
+    semua(tbl, 'tc').forEach(tc => {
+      pasang(pr(tc, 'tcPr'), 'vAlign', { val: 'center' });
+      const ps = anak(tc, 'p'), berisi = ps.filter(p => teks(p).trim() || p.querySelector('*|numPr'));
+      if (berisi.length) ps.forEach(p => { if (!berisi.includes(p)) p.remove(); }); else ps.slice(1).forEach(p => p.remove());
+      anak(tc, 'p').forEach(p => {
+        const pp = pr(p, 'pPr');
+        if (anak(pp, 'numPr')[0]) {
+          anak(pp, 'numPr')[0].remove();
+          // nomor dan bulatan otomatis Word tidak bisa rata tengah, jadi ditulis sebagai teks
+          const r = w('r'), t = w('t'); t.textContent = teks(p) ? '\u2022 ' : '[[NO]]'; t.setAttribute('xml:space', 'preserve'); r.append(t); pp.after(r); huruf(pr(r, 'rPr'), ukuran);
+        }
+        anak(pp, 'tabs').forEach(x => x.remove());
+        pasang(pp, 'spacing', { before: jarak, after: jarak, line: 240, lineRule: 'auto' }); pasang(pp, 'ind', { left: 0, right: 0, firstLine: 0 }); pasang(pp, 'jc', { val: 'center' });
+      });
+    });
+    const lebar = (DOK_LEBAR[n] || {})[ulang];
+    if (!lebar) return;
+    const kolom = anak(anak(tbl, 'tblGrid')[0], 'gridCol'); if (kolom.length !== lebar.length) return;
+    kolom.forEach((k, i) => k.setAttributeNS(NS_W, 'w:w', String(lebar[i])));
+    semua(tbl, 'tr').forEach(tr => { let i = 0; anak(tr, 'tc').forEach(tc => { const cp = pr(tc, 'tcPr'), s = +val(anak(cp, 'gridSpan')[0], 'val') || 1; pasang(cp, 'tcW', { w: lebar.slice(i, i + s).reduce((a, b) => a + b, 0), type: 'dxa' }); anak(cp, 'tcMar').forEach(x => x.remove()); i += s; }); });
+    pasang(tp, 'tblW', { w: lebar.reduce((a, b) => a + b, 0), type: 'dxa' }); pasang(tp, 'tblLayout', { type: 'fixed' });
+    const m = pasang(tp, 'tblCellMar'); ['left', 'right'].forEach(s => { const x = w(s); x.setAttributeNS(NS_W, 'w:w', '70'); x.setAttributeNS(NS_W, 'w:type', 'dxa'); m.append(x); });
+  });
+  if (n === '04') { let akhir = false; [...body.getElementsByTagNameNS(NS_W, 'p')].forEach(p => { if (/^Diperiksa oleh/.test(teks(p).trim())) akhir = true; if (/^Asesor/.test(teks(p).trim())) akhir = false; if (akhir) pasang(pr(p, 'pPr'), 'keepNext'); }); }   // tanda tangan tidak terpisah halaman
+  return new XMLSerializer().serializeToString(doc);
+}
+
 function dokIsiXml(xml, data, ttd) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('Template Word rusak.');
@@ -2625,14 +2714,14 @@ async function dokBuat(n, gambar) {
   if (n === '04' && !v.RUANG.length) throw new Error('Ruang belum diisi.');
   if (n === '04' && !dokBisa04(k)) throw new Error(dokCek04(k) + '.');
   const orang = (k.DOKUMEN[n] || {}).ttd === 'GAMBAR' ? def.ttd.map(kol => [kol.replace('PENYETUJU ', 'PENYETUJU').replace(' ', '_'), gambar[k[kol]]]) : [];
-  return dokRakit(D.tpl.dokumen[n], D.tpl.logo, v, orang, xml => {
+  return dokRakit(n, D.tpl.dokumen[n], D.tpl.logo, v, orang, xml => {
     if (n === '05') xml = xml.replace('>Asesor<', '>[[JABATAN_04]]<');   // template 05 menulis "Asesor" langsung
     // UU 13/2003 sudah dicabut oleh UU 27/2026 (dipakai di 06 dan 08)
     return xml.replace(/Undang\s*-\s*Undang Nomor 13 Tahun 2003 tentang Ketenagakerjaan/g, 'Undang-Undang Nomor 27 Tahun 2026 tentang Pelindungan Ketenagakerjaan');
   });
 }
 // Merakit satu file Word dari template. orang: [[penanda, gambar PNG], ...]; ubah: penyesuaian teks template; skala: ukuran tanda tangan.
-async function dokRakit(b64, logo, v, orang, ubah, skala) {
+async function dokRakit(n, b64, logo, v, orang, ubah, skala) {
   const zip = await JSZip.loadAsync(b64, { base64: true });
   if (Object.keys(zip.files).some(f => /_rels\/header.*\.rels$/.test(f))) zip.file('word/media/logo.png', logo, { base64: true });
   const ttd = {};
@@ -2650,7 +2739,9 @@ async function dokRakit(b64, logo, v, orang, ubah, skala) {
   }
   let xml = await zip.file('word/document.xml').async('string');
   if (ubah) xml = ubah(xml);
-  zip.file('word/document.xml', dokIsiXml(xml, v, ttd));
+  const nomor = zip.file('word/numbering.xml');   // angka daftar mengikuti ukuran huruf isi
+  if (nomor) zip.file('word/numbering.xml', (await nomor.async('string')).replace(/(<w:szC?s? w:val=")\d+/g, '$1' + (DOK_UKURAN[n] || 22)));
+  zip.file('word/document.xml', dokIsiXml(dokTata(xml, n), v, ttd));
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
 const DOK_JSZIP = ['https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG'];
@@ -3033,13 +3124,16 @@ function pscPilihOrang(x, i, ganti) {
   return wadah;
 }
 const P = {};
-function pscReset() { Object.keys(P).forEach(k => delete P[k]); Object.assign(P, { tab: 'keg', siap: false, list: [], unit: [], org: [], keg: null, jadwal: [], d: null, hasil: {}, step: 1, dok: '09', pilih: PSC_DAFTAR.map(x => x.n), kotor: false, basi: false, tpl: null, ttd: {}, ubahPleno: false }); }
+function pscReset() { Object.keys(P).forEach(k => delete P[k]); Object.assign(P, { tab: 'keg', siap: false, list: [], unit: [], org: [], keg: null, jadwal: [], d: null, hasil: {}, step: 1, dok: '09', pilih: PSC_DAFTAR.map(x => x.n), kotor: false, basi: false, tpl: null, ttd: {}, ubahPleno: null }); }
 pscReset();
 const pscKunci = (nip, nama) => nip ? 'NIP ' + nip : 'NAMA ' + String(nama || '').replace(/\s+/g, '').toUpperCase();
 const pscNama = s => String(s || '').trim().toLowerCase().replace(/(^|[\s.'\-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase());
-const pscHasil = a => P.hasil[a.kunci] || (P.hasil[a.kunci] = { h: '', unit: [], ket: '', ph: '', punit: [] });
+const pscHasil = a => P.hasil[a.kunci] || (P.hasil[a.kunci] = { h: '', unit: [], ket: '', ph: '', punit: [], pket: '' });
 // Hasil akhir: keputusan pleno bila ada, selain itu rekomendasi asesor
-const pscAkhir = x => x.h === 'TH' ? { h: 'TH', unit: [] } : x.ph ? { h: x.ph, unit: x.punit } : { h: x.h, unit: x.unit };
+// pket: catatan komite. Bila asesor dan komite sama-sama BK: kosong = memakai catatan asesor, '-' = sengaja dikosongkan.
+const pscAkhir = x => x.h === 'TH' ? { h: 'TH', unit: [], ket: '' } : x.ph ? { h: x.ph, unit: x.punit, ket: x.ph === 'BK' ? x.pket : '' } : { h: x.h, unit: x.unit, ket: x.h !== 'BK' || x.pket === '-' ? '' : x.pket || x.ket };
+// Isi kolom Keterangan untuk yang BK
+const pscKet = z => z.unit.concat(z.ket.trim() ? (z.unit.length ? 'Catatan: ' : '') + z.ket.trim() : []).join('; ');
 const pscUnit = () => P.unit.filter(u => u['KODE SKEMA LSP'] === P.keg['KODE SKEMA LSP']).sort((a, b) => a['NO UNIT'] - b['NO UNIT']).map(u => String(u['JUDUL UNIT']).trim());
 // "Skema Sertifikasi KKNI Jenjang Kualifikasi 4 Bidang X" -> "Kualifikasi IV Bidang X"
 const pscSkema = s => String(s || '').trim().replace(/^Skema\s+(Sertifikasi\s+)?(KKNI\s+)?(Jenjang\s+)?/i, '').replace(/\bKualifikasi\s+([1-9])\b/i, (x, n) => 'Kualifikasi ' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n - 1]);
@@ -3068,7 +3162,7 @@ async function viewPasca(paksa) {
   const main = $('main'), tunggu = t => { main.textContent = ''; main.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), t)); };
   if (!P.siap || paksa) {
     tunggu('Memuat data…');
-    try { const r = await api('pasca_init'); if (!D.keg && !dokAdaKotor()) D.init = r.dok; else D.init = D.init || r.dok; P.list = r.pasca; P.unit = r.unit; P.lama = !(r.versi >= 2); P.org = r.organisasi.map(pscOrg); P.siap = true; }
+    try { const r = await api('pasca_init'); if (!D.keg && !dokAdaKotor()) D.init = r.dok; else D.init = D.init || r.dok; P.list = r.pasca; P.unit = r.unit; P.lama = !(r.versi >= 3); P.org = r.organisasi.map(pscOrg); P.siap = true; }
     catch (e) { if (S.view === 'pasca') { main.textContent = ''; main.append(h('div', { class: 'alert alert-danger', text: /Aksi tidak dikenal/.test(e.message) ? 'Bagian server untuk menu ini belum terpasang. Pasang Pasca.gs dan TemplatePasca.gs di Apps Script, lalu deploy versi baru.' : e.message })); } return; }
   }
   if (P.keg && P.basi) {   // jadwal di Pra Asesmen baru diubah: ambil lagi, isian hasil tetap
@@ -3081,7 +3175,7 @@ async function viewPasca(paksa) {
   main.append(h('h4', { class: 'fw-bold mb-3' }, h('i', { class: 'fas fa-file-circle-check me-2', style: 'color:var(--navy)' }), 'Dokumen Pasca Asesmen'));
   const tab = (id, t) => h('button', { type: 'button', class: P.tab === id ? 'on' : '', onclick: () => { P.tab = id; viewPasca(); } }, t);
   const box = h('div', { id: 'ps-box' }); main.append(h('div', { class: 'dk-tabs' }, tab('keg', 'Kegiatan'), tab('pej', 'Pejabat & tanda tangan')), box);
-  if (P.lama && P.tab === 'keg') box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Pasca.gs di Apps Script belum versi terbaru, jadi catatan BK dan asesor sebagai anggota komite belum bisa disimpan. Ganti isi Pasca.gs, lalu deploy versi baru.'));
+  if (P.lama && P.tab === 'keg') box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Pasca.gs di Apps Script belum versi terbaru, jadi catatan BK di rapat pleno belum bisa disimpan. Ganti isi Pasca.gs, lalu deploy versi baru.'));
   if (P.tab === 'pej') dokPejabat(box); else if (P.keg) pscEditor(box); else pscDaftar(box);
 }
 
@@ -3106,10 +3200,10 @@ async function pscBuka(id) {
   try {
     const r = await api('pasca_get', { id });
     P.keg = r.kegiatan; P.jadwal = r.jadwal; P.hasil = {}; P.ttd = {}; P.step = 1; P.dok = '09'; P.pilih = PSC_DAFTAR.map(x => x.n); P.kotor = false; P.basi = false;
-    r.hasil.forEach(x => { P.hasil[pscKunci(x.nip, x.nama)] = { h: x.h, unit: x.unit, ket: x.ket, ph: x.ph, punit: x.punit }; });
+    r.hasil.forEach(x => { P.hasil[pscKunci(x.nip, x.nama)] = { h: x.h, unit: x.unit, ket: x.ket, ph: x.ph, punit: x.punit, pket: x.pket || '' }; });
     P.d = r.pasca || pscBaru();
     PSC_DAFTAR.forEach(x => { P.d.DOKUMEN[x.n] = Object.assign({ no: '', tgl: '', ttd: '' }, P.d.DOKUMEN[x.n]); });
-    P.ubahPleno = r.hasil.some(x => x.ph);
+    P.ubahPleno = null;
     viewPasca();
   } catch (e) { toast(e.message, 'danger'); } finally { busy(false); }
 }
@@ -3194,8 +3288,8 @@ function pscLangkah1(box) {
     const x = pscHasil(a);
     tr.replaceChildren(h('td', { class: 'd-none d-md-table-cell', style: 'width:70px', text: a.jam }),
       h('td', { style: 'width:32%' }, h('span', { class: 'fw-semibold', text: a.nama || '(nama kosong)' }), h('div', { class: 'small text-muted' }, a.nip || 'NIP belum diisi', h('span', { class: 'd-md-none', text: a.jam ? ' · jam ' + a.jam : '' }))),
-      h('td', { style: 'width:230px' }, pscPilih('ps-h' + i, x.h, ['K', 'BK', 'TH'], 'Hasil ' + a.nama, v => { if (x.h !== v) x.ket = ''; x.h = v; if (v === 'TH' || v === x.ph && v === 'K') { x.ph = ''; x.punit = []; } ubah(); gambarBaris(tr, a, i); })),
-      h('td', null, x.h === 'BK' ? [pscPilihUnit(x.unit, !x.unit.length), pscInput(x, 'ket', { class: 'form-control form-control-sm mt-2', placeholder: 'Catatan/alasan lain (boleh kosong, tampil di dokumen 09)', 'aria-label': 'Catatan BK ' + a.nama, maxlength: 300 })] : x.h === 'TH' ? pscInput(x, 'ket', { class: 'form-control form-control-sm', placeholder: 'Alasan (boleh kosong)', 'aria-label': 'Alasan tidak hadir', maxlength: 120 }) : h('span', { class: 'small text-muted', text: PSC_HASIL[x.h] || '' })));
+      h('td', { style: 'width:230px' }, pscPilih('ps-h' + i, x.h, ['K', 'BK', 'TH'], 'Hasil ' + a.nama, v => { if (x.h !== v) x.ket = ''; x.h = v; if (v === 'TH' || v === x.ph && v === 'K') { x.ph = ''; x.punit = []; } if (!x.ph) x.pket = ''; ubah(); gambarBaris(tr, a, i); })),
+      h('td', null, x.h === 'BK' ? [pscPilihUnit(x.unit, !x.unit.length), pscInput(x, 'ket', { class: 'form-control form-control-sm mt-2', placeholder: 'Catatan/alasan lain (boleh kosong)', 'aria-label': 'Catatan BK ' + a.nama, maxlength: 300 })] : x.h === 'TH' ? pscInput(x, 'ket', { class: 'form-control form-control-sm', placeholder: 'Alasan (boleh kosong)', 'aria-label': 'Alasan tidak hadir', maxlength: 120 }) : h('span', { class: 'small text-muted', text: PSC_HASIL[x.h] || '' })));
     return tr;
   };
   pscHari().forEach((H, hi) => {
@@ -3230,17 +3324,27 @@ function pscLangkah2(box) {
   // hasil pleno: awalnya sama dengan rekomendasi asesor
   const kartu = h('div'), daftar = h('div');
   const hitung = () => { const n = pscHitung(); kartu.replaceChildren(pscKartu([['Kompeten', n.K], ['BK', n.BK], ['Tidak hadir', n.TH], ['Berbeda dari asesor', n.beda], ['Belum diisi', n.kosong, n.kosong]])); };
+  // catatan komite: yang BK tampil di dokumen 11; alasan mengubah BK menjadi K hanya tersimpan di admin
+  const catatan = (x, a) => {
+    if (x.h !== 'BK' && x.ph !== 'BK') return null;
+    const ikut = !x.ph;   // asesor dan komite sama-sama BK
+    return h('input', { class: 'form-control form-control-sm mt-2', maxlength: 300, 'aria-label': 'Catatan pleno ' + a.nama, value: ikut ? pscAkhir(x).ket : x.pket,
+      placeholder: x.ph === 'K' ? 'Alasan diubah menjadi K (boleh kosong, tidak tampil di dokumen)' : 'Catatan/alasan lain (boleh kosong)',
+      oninput: e => { const v = e.target.value; x.pket = !ikut ? v : v.trim() === x.ket.trim() ? '' : v.trim() ? v : '-'; pscKotor(); } });
+  };
   const baris = (tr, a, i) => {
     const x = pscHasil(a), z = pscAkhir(x);
     tr.replaceChildren(h('td', { style: 'width:36%' }, h('span', { class: 'fw-semibold', text: a.nama }), h('div', { class: 'small text-muted', text: 'Asesor: ' + (x.h === 'BK' ? 'BK' + (x.unit.length ? ` (${x.unit.join(', ')})` : '') + (x.ket.trim() ? `. Catatan: ${x.ket.trim()}` : '') : PSC_HASIL[x.h] || 'belum diisi') })),
-      h('td', { style: 'width:150px' }, pscPilih('ps-p' + i, z.h, ['K', 'BK'], 'Keputusan pleno ' + a.nama, v => { if (v === x.h) { x.ph = ''; x.punit = []; } else { x.ph = v; x.punit = []; } pscKotor(); hitung(); baris(tr, a, i); })),
-      h('td', null, x.ph ? h('div', { class: 'small text-warning-emphasis mb-1' }, h('i', { class: 'fas fa-pen me-1' }), 'Berbeda dari rekomendasi asesor') : null, x.ph === 'BK' ? pscPilihUnit(x.punit, !x.punit.length) : null));
+      h('td', { style: 'width:150px' }, pscPilih('ps-p' + i, z.h, ['K', 'BK'], 'Keputusan pleno ' + a.nama, v => { x.ph = v === x.h ? '' : v; x.punit = []; x.pket = ''; pscKotor(); hitung(); baris(tr, a, i); })),
+      h('td', null, x.ph ? h('div', { class: 'small text-warning-emphasis mb-1' }, h('i', { class: 'fas fa-pen me-1' }), 'Berbeda dari rekomendasi asesor') : null, x.ph === 'BK' ? pscPilihUnit(x.punit, !x.punit.length) : null,
+        !x.ph && x.h === 'BK' && x.unit.length ? h('div', { class: 'small text-muted', text: 'Unit BK: ' + x.unit.join('; ') }) : null, catatan(x, a)));
     return tr;
   };
+  if (P.ubahPleno === null) P.ubahPleno = pscAsesi().some(a => pscHasil(a).h === 'BK' || pscHasil(a).ph);   // yang BK langsung terlihat
   const buka = () => { daftar.textContent = ''; const l = pscAsesi().filter(a => pscHasil(a).h && pscHasil(a).h !== 'TH'); if (P.ubahPleno) daftar.append(l.length ? h('table', { class: 'dk-tbl' }, h('tbody', null, l.map((a, i) => baris(h('tr'), a, i)))) : h('div', { class: 'small text-muted', text: 'Isi hasil uji di langkah 1 dulu.' })); };
   hitung(); buka();
   const tombol = h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => { P.ubahPleno = !P.ubahPleno; tombol.textContent = P.ubahPleno ? 'Tutup daftar' : 'Ubah hasil'; buka(); } }, P.ubahPleno ? 'Tutup daftar' : 'Ubah hasil');
-  box.append(h('div', { class: 'dk-card' }, h('h6', { text: 'Hasil pleno' }), kartu, h('div', { class: 'dk-note d-flex flex-wrap align-items-center gap-2' }, h('span', { class: 'me-auto' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Awalnya sama dengan rekomendasi asesor. Ubah hanya jika keputusan komite berbeda.'), tombol), daftar));
+  box.append(h('div', { class: 'dk-card' }, h('h6', { text: 'Hasil pleno' }), kartu, h('div', { class: 'dk-note d-flex flex-wrap align-items-center gap-2' }, h('span', { class: 'me-auto' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Awalnya sama dengan rekomendasi asesor. Ubah hanya jika keputusan atau catatan komite berbeda.'), tombol), daftar));
   pscBawah(box, 'Lanjut ke dokumen', 3);
 }
 
@@ -3258,9 +3362,9 @@ function pscData() {
     PESERTA: H.asesor.flatMap((x, i) => x.asesi.map(a => ({ NO: String(i + 1), MET: x.met, ASESOR: x.nama.toUpperCase(), G_ASESOR: String(i), NIP: a.nip, ASESI: a.nama.toUpperCase(), JAM: a.jam }))) }));
   const semua = pscAsesi().map(a => ({ a, x: pscHasil(a) })), org = d.ORGANISASI;
   const baris = (nama, z, ket, i) => ({ NO: String(i + 1), NAMA: nama, ORG: org, SKEMA_T: v.SKEMA_T, G_SEMUA: '1', K: z.h === 'K' ? 'K' : '', BK: z.h === 'BK' ? 'BK' : '', KET: ket });
-  v.HASIL_09 = semua.map(({ a, x }, i) => baris(pscNama(a.nama), x, x.h === 'BK' ? x.unit.concat(x.ket.trim() ? (x.unit.length ? 'Catatan: ' : '') + x.ket.trim() : []).join('; ') : x.h === 'TH' ? 'Tidak hadir' + (x.ket.trim() ? ` (${x.ket.trim()})` : '') : '', i));
+  v.HASIL_09 = semua.map(({ a, x }, i) => baris(pscNama(a.nama), x, x.h === 'BK' ? pscKet(x) : x.h === 'TH' ? 'Tidak hadir' + (x.ket.trim() ? ` (${x.ket.trim()})` : '') : '', i));
   const hadir = semua.filter(({ x }) => x.h !== 'TH').map(({ a, x }) => ({ a, z: pscAkhir(x) }));
-  v.HASIL_11 = hadir.map(({ a, z }, i) => baris(a.nama.toUpperCase(), z, z.h === 'BK' ? z.unit.join('; ') : '', i));
+  v.HASIL_11 = hadir.map(({ a, z }, i) => baris(a.nama.toUpperCase(), z, z.h === 'BK' ? pscKet(z) : '', i));
   const daftar = h1 => { const l = hadir.filter(({ z }) => z.h === h1); return l.length ? l.map(({ a }, i) => ({ NO: String(i + 1), ASESI: a.nama.toUpperCase(), ORG: org, SKEMA_T: v.SKEMA_T, G_SEMUA: '1' })) : [{ NO: '1', ASESI: '-', ORG: '-', SKEMA_T: '-', G_SEMUA: '1' }]; };
   v.LULUS = daftar('K'); v.BELUM = daftar('BK');
   const n = pscHitung(), strip = x => x ? String(x) : '-';
@@ -3271,7 +3375,7 @@ function pscData() {
 }
 async function pscBuat(n, gambar) {
   const d = P.d, siapa = { '09': [['MANAJER', d.MANAJER]], '10': [['KETUA', P.keg.KETUA]], '11': d.KOMITE.filter(x => x.id).map((x, i) => ['KOMITE' + i, x.id]), '12': [['KETUA', P.keg.KETUA]] }[n];
-  return dokRakit(P.tpl.dokumen[n], P.tpl.logo, pscData(), d.DOKUMEN[n].ttd === 'GAMBAR' ? siapa.map(([key, id]) => [key, gambar[id]]) : [], null, n === '11' ? .8 : 1);
+  return dokRakit(n, P.tpl.dokumen[n], P.tpl.logo, pscData(), d.DOKUMEN[n].ttd === 'GAMBAR' ? siapa.map(([key, id]) => [key, gambar[id]]) : [], null, n === '11' ? .8 : 1);
 }
 async function pscSiap() { await dokSiapWord(); if (!P.tpl) P.tpl = await api('pasca_template'); }
 const pscButuhTtd = ns => ns.some(n => P.d.DOKUMEN[n].ttd === 'GAMBAR');
@@ -3290,9 +3394,8 @@ async function pscUnduh(ns, tombol) {
 function pscCek() {
   const d = P.d, o = [], n = pscHitung(), semua = pscAsesi();
   if (n.kosong) o.push(`Hasil uji belum diisi untuk ${n.kosong} asesi`);
-  const tanpa = semua.filter(a => { const z = pscAkhir(pscHasil(a)); return z.h === 'BK' && !z.unit.length; }), cat = tanpa.filter(a => { const x = pscHasil(a); return x.h === 'BK' && x.ket.trim(); });
-  if (tanpa.length > cat.length) o.push('Unit BK belum dipilih: ' + tanpa.filter(a => !cat.includes(a)).map(a => a.nama).join(', '));
-  if (cat.length) o.push('Keterangan di dokumen 11 kosong karena unit BK belum dipilih (catatan hanya tampil di 09): ' + cat.map(a => a.nama).join(', '));
+  const tanpa = semua.filter(a => { const z = pscAkhir(pscHasil(a)); return z.h === 'BK' && !pscKet(z); });
+  if (tanpa.length) o.push('Unit BK atau catatannya belum diisi: ' + tanpa.map(a => a.nama).join(', '));
   if (!d.ORGANISASI.trim()) o.push('Organisasi asesi belum diisi');
   if (!d['TANGGAL RAPAT']) o.push('Tanggal rapat pleno belum diisi');
   const uji = semua.map(a => a.tanggal).filter(Boolean).sort().pop();
