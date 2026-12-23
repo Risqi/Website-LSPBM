@@ -191,6 +191,7 @@
     .modal-footer { flex-wrap:wrap; }
   }
   /* dokumen pra asesmen */
+  .dk-sempit .dk-naikturun, .dk-sempit .dk-no { display:none!important; }
   .dk-tabs { display:flex; gap:22px; border-bottom:1px solid #d5dbe4; margin-bottom:16px; }
   .dk-tabs button { border:0; background:none; padding:0 2px 9px; color:#5b6475; border-bottom:3px solid transparent; margin-bottom:-1px; }
   .dk-tabs button.on { color:var(--navy); font-weight:600; border-color:var(--gold); }
@@ -1797,7 +1798,8 @@ const DOK_DAFTAR = [
   { n: '07', t: 'Surat Tugas Asesor Asesi', ttd: ['KETUA'], ket: () => `${D.sesi.length} surat, satu per sesi` },
   { n: '08', t: 'SK Penetapan Pelaksanaan', pre: 'KEP.LSP/', ttd: ['KETUA'], ket: 'Lampiran jadwal asesor' }
 ];
-const DOK_PERAN = { KETUA: 'Ketua LSP', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University', 'MANAJER ADMINISTRASI': 'Manajer Administrasi', 'KOMITE TEKNIS': 'Komite Teknis' };
+const DOK_PERAN = { KETUA: 'Ketua LSP', 'MANAJER SERTIFIKASI': 'Manajer Sertifikasi', 'MANAJER MANAJEMEN MUTU': 'Manajer Manajemen Mutu', 'MANAJER ADMINISTRASI': 'Manajer Administrasi',
+  'KETUA KOMITE SKEMA': 'Ketua Komite Skema', 'KETUA KOMITE KETIDAKBERPIHAKAN': 'Ketua Komite Ketidakberpihakan', 'KOMITE TEKNIS': 'Komite Teknis', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University' };
 const DOK_PERAN_DOK = { KETUA: ['01', '03', '06', '07', '08', '10', '12'], 'KEPALA TUK': ['05'], VERIFIKATOR: ['04', '05'], PENYETUJU: ['02'], 'MANAJER ADMINISTRASI': ['09'], 'KOMITE TEKNIS': ['11'] };
 // Daftar periksa (dokumen 04) dibedakan per skema dan pengalaman asesi.
 const DOK_ALAMI = { BERPENGALAMAN: 'Berpengalaman', 'BELUM BERPENGALAMAN': 'Belum berpengalaman' };
@@ -1831,7 +1833,7 @@ const pejabat = id => D.init.pejabat.find(p => p.ID === id) || null;
 const dokMetode = (kode, alami) => D.init.metode.find(m => m['KODE SKEMA LSP'] === kode && m.PENGALAMAN === alami) || null;
 const dokBarisPeriksa = (kode, alami) => D.init.periksa.filter(x => x['KODE SKEMA LSP'] === kode && x.PENGALAMAN === alami);
 const dokNamaSkema = kode => judulNama((D.init.skema.find(s => s['KODE SKEMA LSP'] === kode) || {})['NAMA SKEMA SINGKAT']) || kode;
-const dokAdaKotor = () => !!(D.kotor || (D.daftar && D.daftar.kotor) || P.kotor);
+const dokAdaKotor = () => !!(D.kotor || (D.daftar && D.daftar.kotor) || P.kotor || D.urutKotor);
 // Alasan dokumen 04 perlu dicek; '' bila daftarnya siap.
 function dokCek04(k) {
   if (!k['KODE SKEMA LSP']) return '';
@@ -2392,11 +2394,12 @@ async function dokContohKegiatan() {
     ['9. Setelah file dipilih, semua isian dicek dulu. Kegiatan baru dibuat bila tidak ada yang salah.']], [130]);
   dokLembar(wb, 'DAFTAR SKEMA', [['SKEMA', 'KODE SKEMA', 'DAFTAR PERIKSA (04) YANG SIAP']].concat(dokSkemaAktif().map(s => [nmSkema(s['KODE SKEMA LSP']), s['KODE SKEMA LSP'], I.metode.filter(m => m['KODE SKEMA LSP'] === s['KODE SKEMA LSP'] && m.STATUS === 'SIAP').map(m => DOK_ALAMI[m.PENGALAMAN]).join(', ')])), [42, 28, 40]);
   dokLembar(wb, 'DAFTAR TUK', [['TUK', 'KODE TUK']].concat(I.tuk.map(t => [judulNama(t['NAMA TUK']), String(t['KODE TUK'])])), [46, 20]);
-  const peran = Object.keys(DOK_PERAN).map(p => I.pejabat.filter(x => x.PERAN.includes(p)).map(x => x.NAMA)), maks = Math.max(1, ...peran.map(x => x.length));
-  dokLembar(wb, 'DAFTAR PEJABAT', [Object.values(DOK_PERAN)].concat(Array.from({ length: maks }, (_, i) => peran.map(x => x[i] || ''))), [32, 32, 32, 32]);
+  const kolP = [...new Set(Object.values(DOK_ISIAN_PERAN))];
+  const peran = kolP.map(p => I.pejabat.filter(x => x.PERAN.includes(p)).map(x => x.NAMA)), maks = Math.max(1, ...peran.map(x => x.length));
+  dokLembar(wb, 'DAFTAR PEJABAT', [kolP.map(p => DOK_PERAN[p])].concat(Array.from({ length: maks }, (_, i) => peran.map(x => x[i] || ''))), [32, 32, 32, 32]);
   dokLembar(wb, 'DAFTAR LOKASI', [['LOKASI']].concat(lokasi.map(x => [x])), [34]);
   dokLembar(wb, 'DAFTAR ASESOR', [['ASESOR', 'MET', 'STATUS SERTIFIKAT', 'SKEMA']].concat(semua.map(m => [tulis(m), m, A[m].st, A[m].s.map(nmSkema).join('; ')])), [40, 24, 20, 70]);
-  const baris = c => 'B' + (DOK_ISIAN.findIndex(x => x[1] === c) + 2), kolP = Object.keys(DOK_PERAN);
+  const baris = c => 'B' + (DOK_ISIAN.findIndex(x => x[1] === c) + 2);
   const dv = [[baris('KODE SKEMA LSP'), 'DAFTAR SKEMA', 'A', dokSkemaAktif().length], [baris('PENGALAMAN'), '"' + Object.values(DOK_ALAMI).join(',') + '"'], [baris('KODE TUK'), 'DAFTAR TUK', 'A', I.tuk.length]]
     .concat(Object.entries(DOK_ISIAN_PERAN).map(([c, p]) => [baris(c), 'DAFTAR PEJABAT', XLSX.utils.encode_col(kolP.indexOf(p)), peran[kolP.indexOf(p)].length]));
   dokKirimFile(await dokPasangPilihan(wb, { 1: { dv }, 2: { gaya: 2, dv: [['B2:B61', 'DAFTAR LOKASI', 'A', lokasi.length]] }, 3: { gaya: DOK_KOLOM.length, dv: [['G2:G1001', 'RUANG', 'A', 60], ['H2:H1001', 'DAFTAR LOKASI', 'A', lokasi.length], ['I2:I1001', 'DAFTAR ASESOR', 'A', semua.length]] } }), 'Contoh_Upload_Kegiatan.xlsx');
@@ -2757,19 +2760,70 @@ function dokLangkah3(box) {
 }
 
 // --- pejabat & tanda tangan
+// Dipakai bersama oleh tab Pra dan Pasca Asesmen (datanya satu).
+function dokDipakai(p) {
+  const n = [...new Set(p.PERAN.flatMap(x => DOK_PERAN_DOK[x] || []))].sort().join(', ');
+  if (n.includes('11') || !p.PERAN.some(x => PSC_KOMITE.includes(x))) return n || '-';
+  return (n ? n + ', ' : '') + '11 bila ditugaskan';
+}
 function dokPejabat(box) {
-  const list = D.init.pejabat;
-  const form = h('div', { class: 'col-xl-5' });
-  const buka = p => { form.textContent = ''; form.append(dokFormPejabat(p, () => { form.textContent = ''; })); if (window.innerWidth < 1200) form.scrollIntoView({ behavior: 'smooth' }); };
-  box.append(h('div', { class: 'row g-3' }, h('div', { class: 'col-xl-7' }, h('div', { class: 'dk-card p-0 overflow-hidden' },
-    h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Pejabat penanda tangan' }),
+  const form = h('div', { class: 'col-xl-5 d-none' }), kiri = h('div', { class: 'col-12' }), tb = h('tbody'), awal = h('div', { class: 'px-3 pb-3 text-end' });
+  const lama = D.init.pejabat.some(p => p.urut === undefined);   // Pasca.gs di Apps Script belum versi ini
+  // selama formulir terbuka, tabel menyempit dan tombol urutan disembunyikan
+  const lebar = isi => { form.replaceChildren(...isi); form.classList.toggle('d-none', !isi.length); kiri.className = isi.length ? 'col-xl-7 dk-sempit' : 'col-12'; };
+  const buka = p => { lebar([dokFormPejabat(p, () => lebar([]))]); if (window.innerWidth < 1200) form.scrollIntoView({ behavior: 'smooth' }); };
+  const pindah = (i, ke) => {
+    const l = D.init.pejabat.slice(), [p] = l.splice(i, 1); l.splice(ke, 0, p); l.forEach((x, n) => { x.urut = n + 1; });
+    D.init.pejabat = l; gambar(); dokUrutUbah();
+    const b = [...tb.children[ke].querySelectorAll('.dk-geser')], arah = ke < i ? 0 : 1; (b[arah].disabled ? b[1 - arah] : b[arah]).focus();   // bisa ditekan berulang
+  };
+  const gambar = () => {
+    const list = D.init.pejabat;
+    const geser = (p, i, ke, ikon, t) => h('button', { class: 'btn btn-sm btn-outline-secondary dk-geser', type: 'button', disabled: ke < 0 || ke >= list.length, title: t, 'aria-label': `${t} ${p.NAMA} (${p.JABATAN})`, onclick: () => pindah(i, ke) }, h('i', { class: 'fas ' + ikon }));
+    tb.replaceChildren(...(list.length ? list.map((p, i) => h('tr', null, h('td', { class: 'd-none d-md-table-cell text-muted dk-no', text: String(i + 1) }),
+      h('td', { 'data-label': 'Nama' }, h('span', { class: 'fw-semibold', text: p.NAMA }), h('div', { class: 'small text-muted', text: p.JABATAN })),
+      h('td', { 'data-label': 'Peran', text: p.PERAN.map(x => DOK_PERAN[x] || x).join(', ') }), h('td', { 'data-label': 'Dipakai di dokumen', text: dokDipakai(p) }),
+      h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p.ada_ttd ? 'success' : 'secondary'), text: p.ada_ttd ? 'Ada' : 'Belum ada' })),
+      h('td', { class: 'text-end text-nowrap' }, isSuper() ? [lama ? null : h('div', { class: 'btn-group me-2 dk-naikturun' }, geser(p, i, i - 1, 'fa-arrow-up', 'Naikkan'), geser(p, i, i + 1, 'fa-arrow-down', 'Turunkan')),
+        h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => buka(p) }, 'Ubah')] : null)))
+      : [h('tr', null, h('td', { colspan: 6, class: 'text-center text-muted py-4', text: 'Belum ada pejabat.' }))]));
+    awal.classList.toggle('d-none', !isSuper() || !list.some(p => p.urut));
+  };
+  awal.append(h('button', { class: 'btn btn-sm btn-link', type: 'button', onclick: () => dokTanya('Kembalikan ke urutan awal?', 'Kembalikan', 'Pejabat diurutkan lagi menurut perannya, mulai dari Ketua LSP. Urutan yang Anda atur sendiri hilang.', async () => {
+    await dokUrutKirim(); D.init.pejabat = await api('pasca_pejabat_urut', { urutan: [] }); toast('Urutan dikembalikan'); if (tb.isConnected) gambar(); }) }, 'Kembalikan ke urutan awal'));
+  gambar();
+  if (lama) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Pasca.gs di Apps Script belum versi terbaru, jadi peran baru dan urutan belum bisa disimpan. Ganti isi Pasca.gs, lalu deploy versi baru.'));
+  kiri.append(h('div', { class: 'dk-card p-0 overflow-hidden' },
+    h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Pejabat penanda tangan' }), h('span', { id: 'dk-urut', class: 'small text-muted ms-3' }),
       isSuper() ? h('button', { class: 'btn btn-sm btn-gold ms-auto', type: 'button', onclick: () => buka(null) }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah pejabat') : null),
-    h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['Nama dan jabatan', 'Peran', 'Dipakai di dokumen', 'Tanda tangan', ''].map(x => h('th', { text: x })))),
-      h('tbody', null, list.length ? list.map(p => h('tr', null, h('td', { 'data-label': 'Nama' }, h('span', { class: 'fw-semibold', text: p.NAMA }), h('div', { class: 'small text-muted', text: p.JABATAN })),
-        h('td', { 'data-label': 'Peran', text: p.PERAN.map(x => DOK_PERAN[x] || x).join(', ') }), h('td', { 'data-label': 'Dipakai di dokumen', text: [...new Set(p.PERAN.flatMap(x => DOK_PERAN_DOK[x] || []))].sort().join(', ') }),
-        h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p.ada_ttd ? 'success' : 'secondary'), text: p.ada_ttd ? 'Ada' : 'Belum ada' })),
-        h('td', { class: 'text-end' }, isSuper() ? h('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button', onclick: () => buka(p) }, 'Ubah') : null))) : h('tr', null, h('td', { colspan: 5, class: 'text-center text-muted py-4', text: 'Belum ada pejabat.' })))))), form),
+    h('div', { class: 'table-responsive' }, h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Nama dan jabatan', 'Peran', 'Dipakai di dokumen', 'Tanda tangan', ''].map((x, i) => h('th', { class: i ? '' : 'dk-no', text: x })))), tb)), awal));
+  box.append(h('div', { class: 'row g-3' }, kiri, form),
+    h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Daftar ini sama di Dokumen Pra dan Pasca Asesmen. Urutannya dipakai juga di pilihan nama saat mengisi kegiatan.'),
     h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-lock me-2' }), 'Gambar tanda tangan disimpan di spreadsheet, tidak di GitHub. Hanya Superadmin yang bisa menggantinya. Setiap pemakaian tercatat di Riwayat Perubahan.'));
+}
+// Urutan langsung berubah di layar, lalu dikirim sekali setelah tombolnya berhenti ditekan.
+let dokUrutJeda = null, dokUrutJalan = null;
+const dokUrutInfo = t => { const e = $('dk-urut'); if (e) e.textContent = t; };
+function dokUrutUbah() {
+  D.urutKotor = true; setKotor(true); dokUrutInfo('Menyimpan urutan…');
+  clearTimeout(dokUrutJeda); dokUrutJeda = setTimeout(() => { dokUrutKirim().catch(() => {}); }, 900);
+}
+async function dokUrutKirim() {
+  clearTimeout(dokUrutJeda);
+  if (dokUrutJalan) await dokUrutJalan.catch(() => {});
+  if (!D.urutKotor) return;
+  const urutan = D.init.pejabat.map(p => p.ID);
+  dokUrutJalan = (async () => {
+    try {
+      const r = await api('pasca_pejabat_urut', { urutan });
+      if (D.init && D.init.pejabat.map(p => p.ID).join() === urutan.join()) { D.init.pejabat = r; D.urutKotor = false; setKotor(dokAdaKotor()); dokUrutInfo('Urutan tersimpan'); }
+    } catch (e) {
+      D.urutKotor = false; setKotor(dokAdaKotor()); toast('Urutan belum tersimpan. ' + e.message, 'danger');
+      try { D.init.pejabat = (await api('dok_init')).pejabat; if ($('dk-urut')) { if (S.view === 'pasca') viewPasca(); else viewDok(); } } catch (x) { /* daftar dimuat lagi saat halaman dibuka ulang */ }
+      throw e;
+    } finally { dokUrutJalan = null; }
+  })();
+  return dokUrutJalan;
 }
 // Memperkecil hasil scan dan menghapus latar putih (hasil: PNG transparan).
 async function dokOlahTtd(file) {
@@ -2811,18 +2865,19 @@ function dokFormPejabat(p, tutup) {
   tampil('');
   if (p && p.ada_ttd) { lihat.textContent = 'Memuat…'; api('dok_pejabat_gambar', { id: p.ID }).then(r => { if (gambar === undefined) tampil(r.gambar); }).catch(e => toast(e.message, 'danger')); }
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', class: 'd-none', 'aria-label': 'Pilih gambar tanda tangan', onchange: async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { gambar = await dokOlahTtd(f); tampil(gambar); } catch (e) { toast(e.message, 'danger'); } } });
+  const segar = () => { D.ttd = {}; P.ttd = {}; if (S.view === 'pasca') viewPasca(); else if (S.view === 'dok') viewDok(); };
   const simpan = h('button', { class: 'btn btn-navy', type: 'button', onclick: async () => {
     if (!o.NAMA.trim()) { toast('Nama wajib diisi', 'warning'); return; }
     if (!peran.size) { toast('Pilih minimal satu peran', 'warning'); return; }
     simpan.disabled = true;
-    try { const b = { id: p ? p.ID : '', nama: o.NAMA, jabatan: o.JABATAN, met: o.MET, peran: [...peran] }; if (gambar !== undefined) b.gambar = gambar; D.init.pejabat = await api('dok_pejabat_simpan', b); D.ttd = {}; toast('Pejabat disimpan'); viewDok(); }
+    try { const b = { id: p ? p.ID : '', nama: o.NAMA, jabatan: o.JABATAN, met: o.MET, peran: [...peran] }; if (gambar !== undefined) b.gambar = gambar; await dokUrutKirim(); D.init.pejabat = await api('dok_pejabat_simpan', b); toast('Pejabat disimpan'); segar(); }
     catch (e) { toast(e.message, 'danger'); simpan.disabled = false; } } }, 'Simpan');
   return h('div', { class: 'dk-card' }, h('h6', { text: p ? 'Ubah pejabat' : 'Tambah pejabat' }), h('div', { class: 'row g-3' },
     dokField('Nama', inp('NAMA', { maxlength: 120 })), dokField('Jabatan di surat', inp('JABATAN', { maxlength: 120, placeholder: 'mis. Ketua' })), dokField('No. MET (untuk verifikator)', inp('MET', { maxlength: 40 })),
-    h('div', { class: 'col-12' }, h('div', { class: 'form-label', text: 'Peran (boleh lebih dari satu)' }), Object.keys(DOK_PERAN).map(x => h('label', { class: 'd-flex align-items-center gap-2 mb-1' }, h('input', { type: 'checkbox', class: 'form-check-input m-0', checked: peran.has(x), onchange: e => { if (e.target.checked) peran.add(x); else peran.delete(x); } }), DOK_PERAN[x]))),
+    h('div', { class: 'col-12' }, h('div', { class: 'form-label', text: 'Peran (boleh lebih dari satu)' }), h('div', { class: 'row g-1' }, Object.keys(DOK_PERAN).map(x => h('label', { class: 'col-sm-6 d-flex align-items-center gap-2 mb-1' }, h('input', { type: 'checkbox', class: 'form-check-input m-0', checked: peran.has(x), onchange: e => { if (e.target.checked) peran.add(x); else peran.delete(x); } }), DOK_PERAN[x])))),
     h('div', { class: 'col-12' }, h('div', { class: 'form-label', text: 'Gambar tanda tangan' }), h('div', { class: 'dk-drop' }, lihat, h('div', { class: 'small text-muted mb-2', text: 'PNG atau JPG hasil scan. Latar putih dihapus otomatis.' }), file,
       h('button', { class: 'btn btn-sm btn-outline-secondary me-1', type: 'button', onclick: () => file.click() }, h('i', { class: 'fas fa-upload me-1' }), 'Pilih gambar'), h('button', { class: 'btn btn-sm btn-outline-danger', type: 'button', onclick: () => { gambar = ''; tampil(''); } }, 'Hapus gambar')))),
-    h('div', { class: 'd-flex gap-2 mt-3' }, p ? h('button', { class: 'btn btn-outline-danger me-auto', type: 'button', onclick: () => dokTanyaHapus(p.NAMA, 'Pejabat dan gambar tanda tangannya dihapus.', async () => { D.init.pejabat = await api('dok_pejabat_hapus', { id: p.ID }); toast('Pejabat dihapus'); viewDok(); }) }, 'Hapus') : null,
+    h('div', { class: 'd-flex gap-2 mt-3' }, p ? h('button', { class: 'btn btn-outline-danger me-auto', type: 'button', onclick: () => dokTanyaHapus(p.NAMA, 'Pejabat dan gambar tanda tangannya dihapus.', async () => { await dokUrutKirim(); D.init.pejabat = await api('dok_pejabat_hapus', { id: p.ID }); toast('Pejabat dihapus'); segar(); }) }, 'Hapus') : null,
       h('button', { class: 'btn btn-light border ms-auto', type: 'button', onclick: tutup }, 'Batal'), simpan));
 }
 // --- daftar periksa (dokumen 04)
@@ -2922,8 +2977,13 @@ const PSC_DAFTAR = [
   { n: '12', t: 'SK Penetapan Kelulusan', pre: 'KEP.LSP/', ket: 'Merujuk surat 07, 09, 10, dan 11' }
 ];
 const PSC_HASIL = { K: 'Kompeten', BK: 'Belum kompeten', TH: 'Tidak hadir' };
+// Yang boleh dipilih sebagai anggota Komite Teknis: peran Komite Teknis dan pejabat struktur LSP
+const PSC_KOMITE = ['KOMITE TEKNIS', 'MANAJER SERTIFIKASI', 'MANAJER MANAJEMEN MUTU', 'KETUA KOMITE SKEMA', 'KETUA KOMITE KETIDAKBERPIHAKAN'];
+const pscOrang = peran => D.init.pejabat.filter(x => x.PERAN.some(p => peran.includes(p)));
+// Nama yang sama dua kali di daftar dibedakan dengan jabatannya
+const pscLabel = (o, list) => o.NAMA + (list.filter(x => x.NAMA === o.NAMA).length > 1 && o.JABATAN ? ` (${o.JABATAN})` : '');
 const P = {};
-function pscReset() { Object.keys(P).forEach(k => delete P[k]); Object.assign(P, { siap: false, list: [], unit: [], org: [], keg: null, jadwal: [], d: null, hasil: {}, step: 1, dok: '09', pilih: PSC_DAFTAR.map(x => x.n), kotor: false, basi: false, tpl: null, ttd: {}, ubahPleno: false }); }
+function pscReset() { Object.keys(P).forEach(k => delete P[k]); Object.assign(P, { tab: 'keg', siap: false, list: [], unit: [], org: [], keg: null, jadwal: [], d: null, hasil: {}, step: 1, dok: '09', pilih: PSC_DAFTAR.map(x => x.n), kotor: false, basi: false, tpl: null, ttd: {}, ubahPleno: false }); }
 pscReset();
 const pscKunci = (nip, nama) => nip ? 'NIP ' + nip : 'NAMA ' + String(nama || '').replace(/\s+/g, '').toUpperCase();
 const pscNama = s => String(s || '').trim().toLowerCase().replace(/(^|[\s.'\-])(\p{L})/gu, (x, a, b) => a + b.toUpperCase());
@@ -2969,13 +3029,14 @@ async function viewPasca(paksa) {
   if (S.view !== 'pasca') return;
   main.textContent = '';
   main.append(h('h4', { class: 'fw-bold mb-3' }, h('i', { class: 'fas fa-file-circle-check me-2', style: 'color:var(--navy)' }), 'Dokumen Pasca Asesmen'));
-  const box = h('div', { id: 'ps-box' }); main.append(box);
-  if (P.keg) pscEditor(box); else pscDaftar(box);
+  const tab = (id, t) => h('button', { type: 'button', class: P.tab === id ? 'on' : '', onclick: () => { P.tab = id; viewPasca(); } }, t);
+  const box = h('div', { id: 'ps-box' }); main.append(h('div', { class: 'dk-tabs' }, tab('keg', 'Kegiatan'), tab('pej', 'Pejabat & tanda tangan')), box);
+  if (P.tab === 'pej') dokPejabat(box); else if (P.keg) pscEditor(box); else pscDaftar(box);
 }
 
 function pscDaftar(box) {
-  const kurang = [['MANAJER ADMINISTRASI', 'Manajer Administrasi'], ['KOMITE TEKNIS', 'Komite Teknis']].filter(([p]) => !D.init.pejabat.some(x => x.PERAN.includes(p))).map(x => x[1]);
-  if (kurang.length) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), `Belum ada pejabat dengan peran ${kurang.join(' dan ')}. `, isSuper() ? 'Tambahkan di Dokumen Pra Asesmen, tab Pejabat & tanda tangan.' : 'Minta Superadmin menambahkannya.'));
+  const kurang = [[['MANAJER ADMINISTRASI'], 'Manajer Administrasi'], [PSC_KOMITE, 'Komite Teknis']].filter(([p]) => !pscOrang(p).length).map(x => x[1]);
+  if (kurang.length) box.append(h('div', { class: 'dk-note w' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), `Belum ada pejabat dengan peran ${kurang.join(' dan ')}. `, isSuper() ? 'Tambahkan di tab Pejabat & tanda tangan.' : 'Minta Superadmin menambahkannya.'));
   const list = D.init.kegiatan.slice().sort((a, b) => ((b.ringkas.tanggal[0] || '') + b.DIUBAH).localeCompare((a.ringkas.tanggal[0] || '') + a.DIUBAH));
   const status = k => {
     const p = P.list.find(x => x['ID KEGIATAN'] === k.ID);
@@ -3005,8 +3066,11 @@ async function pscBuka(id) {
 function pscBaru() {
   const akhir = P.list.slice().sort((a, b) => (b.DIUBAH || '').localeCompare(a.DIUBAH || ''))[0] || {}, ada = id => pejabat(id) ? id : '';
   const satu = D.init.pejabat.filter(x => x.PERAN.includes('MANAJER ADMINISTRASI'));
+  // orangnya sama dengan kegiatan terakhir (atau semua yang berperan Komite Teknis), urutannya mengikuti tab Pejabat
   let komite = (akhir.KOMITE || []).filter(x => ada(x.id)).map(x => Object.assign({}, x));
-  if (!komite.length) komite = D.init.pejabat.filter(x => x.PERAN.includes('KOMITE TEKNIS')).map((x, i) => ({ id: x.ID, unit: x.JABATAN, peran: i ? 'Anggota' : 'Ketua Komite' }));
+  if (!komite.length) komite = pscOrang(['KOMITE TEKNIS']).map(x => ({ id: x.ID, unit: x.JABATAN, peran: '' }));
+  const no = x => D.init.pejabat.findIndex(p => p.ID === x.id);
+  komite.sort((a, b) => no(a) - no(b)).forEach((x, i) => { x.peran = i ? (/^(ketua komite)?$/i.test(x.peran) ? 'Anggota' : x.peran) : 'Ketua Komite'; });
   const k = P.keg, tgl = P.jadwal.map(r => r.TANGGAL).filter(Boolean).sort();
   const d = { 'ID KEGIATAN': k.ID, VERSI: '', ORGANISASI: akhir.ORGANISASI || 'PT Bank Mandiri', 'SKEMA DI TABEL': pscSkema(k['SKEMA DI SURAT']), 'TANGGAL RAPAT': '', 'JAM RAPAT': akhir['JAM RAPAT'] || '08.00 WIB',
     'TEMPAT RAPAT': k['NAMA TUK'] ? 'TUK Sewaktu ' + k['NAMA TUK'] : akhir['TEMPAT RAPAT'] || '', MANAJER: ada(akhir.MANAJER) || (satu.length === 1 ? satu[0].ID : ''), KOMITE: komite, DOKUMEN: {}, DIUBAH: '' };
@@ -3095,11 +3159,11 @@ function pscLangkah1(box) {
 
 // --- langkah 2: rapat pleno
 function pscLangkah2(box) {
-  const d = P.d, tb = h('tbody'), orang = D.init.pejabat.filter(x => x.PERAN.includes('KOMITE TEKNIS'));
+  const d = P.d, tb = h('tbody'), orang = pscOrang(PSC_KOMITE);
   const gambar = () => tb.replaceChildren(...(d.KOMITE.length ? d.KOMITE.map((x, i) => {
     const p = pejabat(x.id), pilih = orang.concat(p && !orang.includes(p) ? [p] : []), beri = (key, label, attrs) => pscInput(x, key, Object.assign({ class: 'form-control form-control-sm', 'aria-label': `${label} anggota ${i + 1}` }, attrs));
     return h('tr', null, h('td', { class: 'd-none d-md-table-cell', text: String(i + 1) }),
-      h('td', { 'data-label': 'Nama pegawai' }, h('select', { class: 'form-select form-select-sm', 'aria-label': 'Nama anggota ' + (i + 1), onchange: e => { x.id = e.target.value; x.unit = (pejabat(x.id) || {}).JABATAN || ''; pscKotor(); gambar(); } }, h('option', { value: '', text: 'Pilih…' }), pilih.map(o => h('option', { value: o.ID, text: o.NAMA, selected: o.ID === x.id })))),
+      h('td', { 'data-label': 'Nama pegawai' }, h('select', { class: 'form-select form-select-sm', 'aria-label': 'Nama anggota ' + (i + 1), onchange: e => { x.id = e.target.value; x.unit = (pejabat(x.id) || {}).JABATAN || ''; pscKotor(); gambar(); } }, h('option', { value: '', text: 'Pilih…' }), pilih.map(o => h('option', { value: o.ID, text: pscLabel(o, pilih), selected: o.ID === x.id })))),
       h('td', { 'data-label': 'Unit kerja LSP' }, beri('unit', 'Unit kerja', { maxlength: 80 })), h('td', { 'data-label': 'Bertugas sebagai' }, beri('peran', 'Tugas', { maxlength: 40, list: 'ps-peran' })),
       h('td', { 'data-label': 'Tanda tangan' }, h('span', { class: 'badge text-bg-' + (p && p.ada_ttd ? 'success' : 'secondary'), text: p && p.ada_ttd ? 'Ada' : 'Belum ada' })),
       h('td', { class: 'text-end' }, h('button', { class: 'btn btn-sm text-danger', type: 'button', 'aria-label': 'Hapus anggota ' + (i + 1), onclick: () => { d.KOMITE.splice(i, 1); pscKotor(); gambar(); } }, h('i', { class: 'fas fa-trash' }))));
