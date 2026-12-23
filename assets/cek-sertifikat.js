@@ -3,11 +3,12 @@
  * Semua pengecekan langsung ke spreadsheet lewat Web App (window.LSPBM_API_URL dari data-sheet.js).
  * Tidak ada data sertifikat yang disimpan di GitHub.
  *
- *  - Tab "Nomor Blanko/Sertifikat": GET ?action=cek&no=...
+ *  - Tab "Nomor Sertifikat/Registrasi" (nomor blanko juga diterima): GET ?action=cek&no=...
  *  - Tab "NIP + tanggal lahir"   : POST {action:'cek_nip', nip, tgl} (5x salah = dikunci 15 menit)
  * Hasil keduanya memakai desain kartu yang sama.
  * Setelah cek NIP + tanggal lahir, tiap kartu sertifikat mendapat QR yang membuka halaman ini
  * dengan nomor sertifikat (status saja; dokumen tetap hanya lewat NIP + tanggal lahir).
+ * QR tampil sebagai gambar biasa (tidak bisa diklik/diperbesar).
  *
  * Pembuat QR: QR Code Generator for JavaScript 2.0.4, Copyright (c) 2009 Kazuhiko Arase,
  * MIT license (https://github.com/kazuhikoarase/qrcode-generator). "QR Code" adalah merek dagang DENSO WAVE.
@@ -71,17 +72,8 @@
             '.cek-aksi .cek-doc{margin-top:0}',
             '.cek-aksi>div:first-child{min-width:0}',
             '.cek-aksi .qr-ket{font-size:.74rem;color:#6B7A90;line-height:1.45;margin-top:8px}',
-            '.cek-qr{flex:0 0 auto;border:1px solid #E3E9F1;border-radius:10px;padding:5px;background:#fff;cursor:zoom-in;line-height:0}',
-            '.cek-qr:hover{border-color:#9DB4D3;box-shadow:0 2px 8px rgba(0,61,121,.12)}',
-            '.cek-qr svg{width:96px;height:96px;display:block}',
-            '.qr-layar{position:fixed;inset:0;background:rgba(15,35,64,.62);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}',
-            '.qr-kotak{background:#fff;border-radius:16px;padding:22px 24px 20px;max-width:360px;width:100%;text-align:center;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}',
-            '.qr-kotak .sk{font-weight:700;color:#0F2340;font-size:1rem;line-height:1.35;padding:0 18px}',
-            '.qr-kotak .no{font-size:.8rem;color:#6B7A90;margin:3px 0 12px}',
-            '.qr-kotak .qr-besar{border:1px solid #E3E9F1;border-radius:12px;padding:10px;display:inline-block;line-height:0}',
-            '.qr-kotak .qr-besar svg{width:220px;height:220px;max-width:62vw;max-height:62vw}',
-            '.qr-kotak .ket{font-size:.8rem;color:#6B7A90;margin:10px 0 14px}',
-            '.qr-tutup{position:absolute;top:8px;right:10px;border:0;background:transparent;font-size:1.4rem;line-height:1;color:#6B7A90;cursor:pointer;padding:4px 8px}'
+            '.cek-qr{flex:0 0 auto;border:1px solid #E3E9F1;border-radius:10px;padding:4px;background:#fff;line-height:0}',
+            '.cek-qr svg{width:128px;height:128px;display:block}'
         ];
         var st = document.createElement('style'); st.textContent = css.join('\n'); document.head.appendChild(st);
     })();
@@ -148,63 +140,15 @@
         svg.appendChild(bg); svg.appendChild(p);
         return svg;
     }
-    function potongTeks(ctx, teks, lebar) {
-        var kata = String(teks).split(/\s+/), baris = [], kini = '';
-        kata.forEach(function (k) { var c = kini ? kini + ' ' + k : k; if (ctx.measureText(c).width > lebar && kini) { baris.push(kini); kini = k; } else { kini = c; } });
-        if (kini) { baris.push(kini); }
-        return baris;
-    }
-    // Gambar PNG: QR + nama skema + nomor sertifikat, untuk disimpan pemilik.
-    function simpanQr(q, x) {
-        var n = q.getModuleCount(), sel = 12, tepi = 4 * sel, ukuran = n * sel + 2 * tepi, W = Math.max(ukuran, 560);
-        var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
-        ctx.font = 'bold 22px Arial, sans-serif';
-        var baris = potongTeks(ctx, x.skema || '', W - 60);
-        cv.width = W; cv.height = ukuran + 40 + baris.length * 30 + 34;
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-        ctx.fillStyle = '#0F2340';
-        var ox = (W - n * sel) / 2;
-        for (var r = 0; r < n; r++) { for (var c = 0; c < n; c++) { if (q.isDark(r, c)) { ctx.fillRect(ox + c * sel, tepi + r * sel, sel, sel); } } }
-        ctx.textAlign = 'center'; ctx.font = 'bold 22px Arial, sans-serif';
-        var y = ukuran + 18;
-        baris.forEach(function (b) { y += 28; ctx.fillText(b, W / 2, y); });
-        ctx.fillStyle = '#4F5F76'; ctx.font = '18px Arial, sans-serif';
-        ctx.fillText('No. sertifikat ' + (x.no_sertifikat || '-'), W / 2, y + 32);
-        var a = document.createElement('a');
-        a.download = 'QR Sertifikat ' + String(x.skema || '').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) + '.png';
-        a.href = cv.toDataURL('image/png');
-        document.body.appendChild(a); a.click(); a.remove();
-    }
-    function bukaQr(q, x) {
-        var layar = el('div', 'qr-layar'), kotak = el('div', 'qr-kotak');
-        kotak.setAttribute('role', 'dialog'); kotak.setAttribute('aria-modal', 'true');
-        var tutup = el('button', 'qr-tutup', '\u00d7'); tutup.type = 'button'; tutup.setAttribute('aria-label', 'Tutup');
-        var besar = el('div', 'qr-besar'); besar.appendChild(svgQr(q));
-        var simpan = el('button', 'btn btn-outline-primary rounded-pill px-4 fw-semibold');
-        simpan.type = 'button'; simpan.style.fontSize = '0.85rem';
-        simpan.appendChild(ikon('fas fa-download me-1')); simpan.appendChild(document.createTextNode(' Simpan gambar QR'));
-        simpan.addEventListener('click', function () { simpanQr(q, x); });
-        kotak.appendChild(tutup); kotak.appendChild(el('div', 'sk', x.skema || '-'));
-        kotak.appendChild(el('div', 'no', 'No. sertifikat ' + (x.no_sertifikat || '-')));
-        kotak.appendChild(besar); kotak.appendChild(el('div', 'ket', 'Pindai untuk cek keaslian sertifikat'));
-        kotak.appendChild(simpan); layar.appendChild(kotak);
-        function selesai() { layar.remove(); document.removeEventListener('keydown', esc); }
-        function esc(ev) { if (ev.key === 'Escape') { selesai(); } }
-        tutup.addEventListener('click', selesai);
-        layar.addEventListener('click', function (ev) { if (ev.target === layar) { selesai(); } });
-        document.addEventListener('keydown', esc);
-        document.body.appendChild(layar); tutup.focus();
-    }
     function aksiPemilik(x) {
         var w = el('div', 'cek-aksi'), kiri = el('div');
         kiri.appendChild(tombolDokumen(x.dokumen));
         w.appendChild(kiri);
         if (!nomorQr(x)) { return w; }
         var q = buatQr(linkQr(x));
-        kiri.appendChild(el('div', 'qr-ket', 'Pindai QR untuk cek keaslian. Klik QR untuk memperbesar.'));
-        var b = el('button', 'cek-qr'); b.type = 'button'; b.title = 'Perbesar QR'; b.setAttribute('aria-label', 'Perbesar QR');
+        kiri.appendChild(el('div', 'qr-ket', 'Pindai QR untuk cek keaslian sertifikat.'));
+        var b = el('div', 'cek-qr');
         b.appendChild(svgQr(q));
-        b.addEventListener('click', function () { bukaQr(q, x); });
         w.appendChild(b);
         return w;
     }
@@ -243,6 +187,7 @@
             c.appendChild(el('div', 'sk', x.skema || '-'));
             if (terbit) {
                 c.appendChild(baris('No. sertifikat', x.no_sertifikat));
+                if (x.no_registrasi) { c.appendChild(baris('No. registrasi', x.no_registrasi)); }
                 c.appendChild(baris('Terbit', formatTanggal(x.tanggal_terbit)));
                 c.appendChild(baris('Berlaku sampai', formatTanggal(x.tanggal_exp)));   // 3 tahun setelah terbit
             } else if (o.st.s === 'PROSES TERBIT') {
@@ -276,12 +221,12 @@
             if (j && j.ok) {
                 var h = (j.data && j.data.hasil) || [];
                 if (!h.length) {
-                    tampilkanGagal('Data Tidak Ditemukan', 'Nomor Blanko atau Nomor Sertifikat "' + teks + '" tidak terdaftar di data pencatatan LSP Bank Mandiri. Mohon pastikan kembali penulisannya sudah benar.');
+                    tampilkanGagal('Data Tidak Ditemukan', 'Nomor "' + teks + '" tidak terdaftar di data pencatatan LSP Bank Mandiri. Mohon pastikan kembali penulisannya sudah benar.');
                     return;
                 }
                 tampilkanHasil(h[0].nama, h.filter(function (x) { return x.nama === h[0].nama; }));
             } else if (j && j.code === 400) {
-                tampilkanGagal('Nomor Belum Lengkap', j.error || 'Masukkan nomor blanko / nomor sertifikat yang lengkap.', 'text-warning');
+                tampilkanGagal('Nomor Belum Lengkap', 'Masukkan nomor sertifikat / nomor registrasi yang lengkap.', 'text-warning');
             } else if (j && j.code === 429) {
                 tampilkanGagal('Coba Lagi Nanti', j.error || 'Terlalu banyak permintaan. Coba lagi 1 menit lagi.', 'text-warning');
             } else { tidakTerhubung(); }
@@ -291,10 +236,14 @@
     // ---------- tab ----------
     var kartuCari = form.closest('.search-box-card') || form.parentElement;
     var tabs = el('div', 'cek-tabs'); tabs.setAttribute('role', 'tablist');
-    var tNo = el('button', 'cek-tab active', 'Nomor Blanko/Sertifikat'); tNo.type = 'button';
+    var tNo = el('button', 'cek-tab active', 'Nomor Sertifikat/Registrasi'); tNo.type = 'button';
     var tNip = el('button', 'cek-tab', 'NIP + tanggal lahir'); tNip.type = 'button';
     tabs.appendChild(tNo); tabs.appendChild(tNip);
     kartuCari.insertBefore(tabs, form);
+    // Teks kolom cari (nomor blanko tetap bisa dipakai walau tidak ditulis).
+    var lbNo = form.querySelector('label');
+    if (lbNo) { lbNo.textContent = 'Masukkan Nomor Sertifikat atau Nomor Registrasi:'; }
+    input.placeholder = '00000 0000 0 0000000 2026 atau nomor registrasi';
 
     var fNip = el('form', 'd-none'); fNip.setAttribute('autocomplete', 'off');
     var rowF = el('div', 'row g-2 align-items-end');
