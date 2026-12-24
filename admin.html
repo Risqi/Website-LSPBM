@@ -2724,6 +2724,13 @@ async function dokBuat(n, gambar) {
 async function dokRakit(n, b64, logo, v, orang, ubah, skala) {
   const zip = await JSZip.loadAsync(b64, { base64: true });
   if (Object.keys(zip.files).some(f => /_rels\/header.*\.rels$/.test(f))) zip.file('word/media/logo.png', logo, { base64: true });
+  // Kop surat (01, 10): baris gedung kantor mengikuti alamat_kantor di Konten Web (ruang/lokasi kegiatan tidak ikut berubah)
+  const gedung = ((typeof D !== 'undefined' && D.tpl && D.tpl.gedung) || (typeof P !== 'undefined' && P.tpl && P.tpl.gedung) || 'Menara Mandiri Lantai 4');
+  for (const f of Object.keys(zip.files).filter(f => /^word\/header\d*\.xml$/.test(f))) {
+    const x = await zip.file(f).async('string');
+    const y = x.replace(/Menara Mandiri Lantai \d+/g, gedung.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\$/g, '$$$$'));
+    if (y !== x) zip.file(f, y);
+  }
   const ttd = {};
   if (orang.some(x => x[1])) {
     let rel = await zip.file('word/_rels/document.xml.rels').async('string'), i = 0;
