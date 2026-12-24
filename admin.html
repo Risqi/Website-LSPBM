@@ -1803,7 +1803,7 @@ const DOK_DAFTAR = [
 const DOK_PERAN = { KETUA: 'Ketua LSP', PENGARAH: 'Pengarah', 'MANAJER SERTIFIKASI': 'Manajer Sertifikasi', 'MANAJER MANAJEMEN MUTU': 'Manajer Manajemen Mutu', 'MANAJER ADMINISTRASI': 'Manajer Administrasi',
   'KETUA KOMITE SKEMA': 'Ketua Komite Skema', 'ANGGOTA KOMITE SKEMA': 'Anggota Komite Skema', 'KETUA KOMITE KETIDAKBERPIHAKAN': 'Ketua Komite Ketidakberpihakan',
   'ANGGOTA KOMITE KETIDAKBERPIHAKAN': 'Anggota Komite Ketidakberpihakan', 'KOMITE TEKNIS': 'Komite Teknis', 'KEPALA TUK': 'Kepala TUK', VERIFIKATOR: 'Verifikator TUK', PENYETUJU: 'Penyetuju Mandiri University' };
-const DOK_PERAN_DOK = { KETUA: ['01', '03', '06', '07', '08', '10', '12'], 'KEPALA TUK': ['05'], VERIFIKATOR: ['04', '05'], PENYETUJU: ['02'], 'MANAJER ADMINISTRASI': ['09'], 'KOMITE TEKNIS': ['11'] };
+const DOK_PERAN_DOK = { KETUA: ['01', '03', '06', '07', '08', '10', '12', 'undangan'], 'KEPALA TUK': ['05'], VERIFIKATOR: ['04', '05'], PENYETUJU: ['02'], 'MANAJER ADMINISTRASI': ['09'], 'KOMITE TEKNIS': ['11'] };
 // Daftar periksa (dokumen 04) dibedakan per skema dan pengalaman asesi.
 const DOK_ALAMI = { BERPENGALAMAN: 'Berpengalaman', 'BELUM BERPENGALAMAN': 'Belum berpengalaman' };
 const DOK_ALAMI_AWAL = {
@@ -1812,7 +1812,7 @@ const DOK_ALAMI_AWAL = {
 };
 const DOK_BAGIAN = { PRASARANA: 'Prasarana', SARANA: 'Sarana', BAHAN: 'Bahan' };
 const D = {};
-function dokReset() { Object.keys(D).forEach(k => delete D[k]); Object.assign(D, { tab: 'keg', init: null, keg: null, sesi: [], step: 1, dok: '07', pilih: DOK_DAFTAR.map(x => x.n), kotor: false, tpl: null, ttd: {}, urut: 0, daftar: null }); }
+function dokReset() { Object.keys(D).forEach(k => delete D[k]); Object.assign(D, { tab: 'keg', init: null, keg: null, sesi: [], step: 1, dok: '07', pilih: DOK_DAFTAR.map(x => x.n), kotor: false, tpl: null, ttd: {}, urut: 0, daftar: null, undLain: {}, undBuka: false, nh: null }); }
 dokReset();
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -1836,7 +1836,7 @@ const pejabat = id => D.init.pejabat.find(p => p.ID === id) || null;
 const dokMetode = (kode, alami) => D.init.metode.find(m => m['KODE SKEMA LSP'] === kode && m.PENGALAMAN === alami) || null;
 const dokBarisPeriksa = (kode, alami) => D.init.periksa.filter(x => x['KODE SKEMA LSP'] === kode && x.PENGALAMAN === alami);
 const dokNamaSkema = kode => judulNama((D.init.skema.find(s => s['KODE SKEMA LSP'] === kode) || {})['NAMA SKEMA SINGKAT']) || kode;
-const dokAdaKotor = () => !!(D.kotor || (D.daftar && D.daftar.kotor) || P.kotor || D.urutKotor);
+const dokAdaKotor = () => !!(D.kotor || (D.daftar && D.daftar.kotor) || P.kotor || D.urutKotor || D.nh);
 // Alasan dokumen 04 perlu dicek; '' bila daftarnya siap.
 function dokCek04(k) {
   if (!k['KODE SKEMA LSP']) return '';
@@ -1913,6 +1913,7 @@ function dokKegiatanBaru(dari) {
   if (!k.RUANG.length) k.RUANG.push({ ruang: '', lokasi: (D.init.lokasi[0] || {})['NAMA LOKASI'] || '' });
   // 04 dan 05 awalnya tanpa tanda tangan: centang dan hasilnya belum diisi verifikator.
   DOK_DAFTAR.forEach(d => { k.DOKUMEN[d.n] = { no: '', tgl: '', ttd: '' }; });
+  k.DOKUMEN.UND = { no: '', tgl: '', ttd: '', gabung: [] };
   return k;
 }
 function dokBaru(dari) {
@@ -1927,6 +1928,7 @@ async function dokBuka(id, step) {
     const d = await api('dok_get', { id });
     D.keg = d.kegiatan;
     DOK_DAFTAR.forEach(x => { D.keg.DOKUMEN[x.n] = Object.assign({ no: '', tgl: '', ttd: '' }, D.keg.DOKUMEN[x.n]); });
+    D.keg.DOKUMEN.UND = Object.assign({ no: '', tgl: '', ttd: '', gabung: [] }, D.keg.DOKUMEN.UND); D.undBuka = false;
     const m = new Map();
     d.jadwal.forEach(r => {
       if (!m.has(r.SESI)) m.set(r.SESI, { tanggal: r.TANGGAL, mulai: r['JAM MULAI'], selesai: r['JAM SELESAI'], no: r['NOMOR SURAT'], tgl: r['TANGGAL SURAT'], peserta: [], buka: m.size < 3 });
@@ -1952,7 +1954,8 @@ async function dokSimpan(selaluPesan) {
       const r = await api('dok_simpan', { kegiatan: k, jadwal });
       k.ID = r.id; k.VERSI = r.versi; k.DIUBAH = r.diubah; D.ttd = {};
       if (P.keg && P.keg.ID === k.ID) P.basi = true;   // Dokumen Pasca Asesmen mengambil jadwal yang baru
-      const ring = { sesi: D.sesi.length, asesi: jadwal.filter(x => x['NAMA ASESI'] || x['NIP ASESI']).length, tanggal: [...new Set(D.sesi.map(s => s.tanggal).filter(Boolean))].sort() };
+      const ring = { sesi: D.sesi.length, asesi: jadwal.filter(x => x['NAMA ASESI'] || x['NIP ASESI']).length, tanggal: [...new Set(D.sesi.map(s => s.tanggal).filter(Boolean))].sort(),
+        nonaktif: [...new Set(jadwal.map(x => x['MET ASESOR']).filter(m => (D.init.asesor[m] || {}).na))] };
       D.init.kegiatan = D.init.kegiatan.filter(x => x.ID !== k.ID).concat(Object.assign(JSON.parse(JSON.stringify(k)), { OLEH: S.user.username, ringkas: ring }));
       setKotor(dokAdaKotor());
       const st = $('dk-status'); if (st) st.textContent = D.kotor ? 'Belum disimpan' : 'Tersimpan ' + waktu(r.diubah).jam;
@@ -2561,6 +2564,7 @@ const DOK_LEBAR = {
   '03': { RUANG: [620, 1149, 1806, 1337, 3177, 2025] }, '06': { RUANG: [620, 1153, 1772, 1320, 3352, 1618] },
   '07': { PESERTA: [460, 1660, 1600, 1270, 1784, 950, 1120, 790] },
   '08': { PENUGASAN: [480, 1050, 1760, 2080, 1430, 1276, 1552] },
+  UND: { ASESOR_UND: [620, 2500, 3300, 2650], RUNDOWN: [620, 2300, 1900, 1550, 2700], RUNDOWN_GAB: [620, 850, 2100, 1700, 1300, 2500] },
   '09': { HASIL_09: [470, 2450, 1170, 1400, 480, 500, 2452] },
   '11': { HASIL_11: [470, 2450, 1170, 1400, 480, 500, 2452] }
 };
@@ -2805,6 +2809,7 @@ async function dokTampil(blob, kertas, nav, berlaku) {
   }
 }
 function dokLangkah3(box) {
+  if (D.dok === 'UND' && !undAda()) D.dok = '07';
   const k = D.keg, catatan = h('div'), jml = h('span', { class: 'small text-muted' });
   const kertas = h('div', { class: 'dk-kertas' }), jPrev = h('b'), nav = h('span', { class: 'ms-auto d-flex align-items-center gap-2 small' });
   const semuaBox = h('input', { type: 'checkbox', class: 'form-check-input', 'aria-label': 'Pilih semua dokumen', onchange: e => { D.pilih = e.target.checked ? DOK_DAFTAR.map(x => x.n) : []; tb.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = e.target.checked; }); hitung(); } });
@@ -2823,15 +2828,15 @@ function dokLangkah3(box) {
   };
   let giliran = 0;
   const pratinjau = async () => {
-    const no = ++giliran, d = DOK_DAFTAR.find(x => x.n === D.dok);
+    const no = ++giliran, d = D.dok === 'UND' ? UND : DOK_DAFTAR.find(x => x.n === D.dok);
     tb.querySelectorAll('tr').forEach(r => r.classList.toggle('on', r.dataset.n === D.dok));
-    jPrev.textContent = 'Pratinjau ' + d.n; nav.textContent = '';
+    jPrev.textContent = 'Pratinjau ' + (d === UND ? 'undangan' : d.n); nav.textContent = '';
     kertas.textContent = ''; kertas.append(h('div', { class: 'text-muted p-4' }, h('span', { class: 'spinner-border spinner-border-sm me-2' }), 'Menyiapkan pratinjau…'));
     try {
       if (D.kotor && !(await dokSimpan())) throw new Error('Simpan kegiatan dulu untuk melihat pratinjau.');
       await dokSiap();
       if (dokButuhTtd([d.n]).length && !D.ttd[d.n]) D.ttd[d.n] = await api('dok_ttd', { id: k.ID, dokumen: [d.n], untuk: 'PRATINJAU' });
-      const blob = await dokBuat(d.n, D.ttd[d.n] || {});
+      const blob = d === UND ? (await undBuat(D.ttd.UND || {}))[1] : await dokBuat(d.n, D.ttd[d.n] || {});
       if (no !== giliran || !kertas.isConnected) return;
       await dokTampil(blob, kertas, nav, () => no === giliran);
     } catch (e) { if (no === giliran) { kertas.textContent = ''; kertas.append(h('div', { class: 'p-4 text-danger', text: e.message })); } }
@@ -2852,12 +2857,193 @@ function dokLangkah3(box) {
   }));
   box.append(h('div', { class: 'dk-dok' }, h('div', { class: 'min-w-0' },
     h('div', { class: 'dk-card p-0 mb-0', style: 'overflow-x:auto' }, h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, h('th', null, semuaBox), ['Dokumen', 'Nomor surat', 'Tanggal surat', 'Tanda tangan', ''].map(x => h('th', { text: x })))), tb)),
+    undAda() ? undKartu((tampil, gulir) => { if (tampil) D.dok = 'UND'; pratinjau(); if (gulir && window.innerWidth <= 1250) kertas.parentElement.scrollIntoView({ behavior: 'smooth' }); }) : null,
     catatan,
     h('div', { class: 'dk-note mt-2' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Centang di 04 dan hasil di 05 sengaja kosong. Sebaiknya verifikator tanda tangan setelah memeriksa.'),
     h('div', { class: 'd-flex flex-wrap align-items-center gap-2 mt-3' }, jml, h('button', { class: 'btn btn-light border ms-auto', type: 'button', onclick: () => dokSimpan(true) }, 'Simpan'),
       h('button', { class: 'btn btn-gold', type: 'button', onclick: e => dokUnduh(D.pilih, e.currentTarget) }, h('i', { class: 'fas fa-file-zipper me-1' }), 'Unduh yang dipilih'))),
     h('div', { class: 'dk-prev' }, h('div', { class: 'd-flex align-items-center mb-2' }, jPrev, nav), kertas)));
   hitung(); pratinjau();
+}
+
+// --- surat undangan asesor non-aktif
+// Asesor yang STATUS PEGAWAI-nya PENSION atau TERMINATE dianggap pihak luar, jadi menerima surat (bukan nota/memo).
+const UND = { n: 'UND', t: 'Surat Undangan Asesor Non-Aktif', pre: 'HCC.MUG/LSP.', ttd: ['KETUA'] };
+const UND_STATUS = { PENSION: 'Pensiun', TERMINATE: 'Terminate' };
+const undStatus = met => (D.init.asesor[met] || {}).na || '';
+const undNama = met => judulNama((D.init.asesor[met] || {}).n).replace(/\.([a-z])/g, (x, c) => '.' + c.toUpperCase());
+const undSapaan = met => ((D.init.undangan || {}).sapaan || {})[met] || '';
+const undAda = () => D.sesi.some(s => s.peserta.some(p => undStatus(p.met)));
+const undDan = (a, s) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + s + a[a.length - 1];
+// Kegiatan lain yang digabung ke surat ini; yang sudah dihapus atau skemanya berubah tidak ikut
+const undGabung = k => (k.DOKUMEN.UND.gabung || []).map(id => D.init.kegiatan.find(x => x.ID === id)).filter(x => x && x.ID !== k.ID && x['KODE SKEMA LSP'] === k['KODE SKEMA LSP']);
+/** Jadwal asesor non-aktif di satu kegiatan, urut waktu. Satu baris per asesor, jam, dan ruang. */
+function undBaris(k, jadwal) {
+  const m = new Map(), urut = r => { const i = k.RUANG.findIndex(x => x.ruang === r); return String(i < 0 ? 999 : i).padStart(3, '0'); };
+  jadwal.forEach(r => { if (undStatus(r.met)) m.set([r.tgl || '9999', r.mulai || '99', r.selesai, urut(r.ruang), r.met].join('|'), Object.assign({ id: k.ID, batch: String(k.BATCH).trim(), lokasi: (k.RUANG.find(x => x.ruang === r.ruang) || {}).lokasi || '' }, r)); });
+  return [...m.keys()].sort().map(x => m.get(x));
+}
+const undJadwalIni = () => D.sesi.flatMap((s, i) => s.peserta.map(p => ({ sesi: i + 1, tgl: s.tanggal, mulai: s.mulai, selesai: s.selesai, ruang: p.ruang, met: p.met })));
+/** Semua batch di surat ini, urut tanggal. Jadwal batch lain diambil dari server dan disimpan selama versinya sama. */
+async function undKumpul() {
+  const k = D.keg, out = [{ k, baris: undBaris(k, undJadwalIni()) }];
+  for (const x of undGabung(k)) {
+    let c = D.undLain[x.ID];
+    if (!c || c.versi !== x.VERSI) {
+      const d = await api('dok_get', { id: x.ID });
+      const no = new Map(); d.jadwal.forEach(r => { if (!no.has(r.SESI)) no.set(r.SESI, no.size + 1); });
+      c = D.undLain[x.ID] = { versi: x.VERSI, k: d.kegiatan, jadwal: d.jadwal.map(r => ({ sesi: no.get(r.SESI), tgl: r.TANGGAL, mulai: r['JAM MULAI'], selesai: r['JAM SELESAI'], ruang: r.RUANG, met: r['MET ASESOR'] })) };
+    }
+    out.push({ k: c.k, baris: undBaris(c.k, c.jadwal) });
+  }
+  return out.sort((a, b) => ((a.baris[0] || {}).tgl || '9999').localeCompare((b.baris[0] || {}).tgl || '9999'));
+}
+function undKontak() {
+  const n = (D.init.undangan || {}).narahubung || { orang: [], wa: '' };
+  const orang = n.orang.map(x => [x.sapaan, x.nama].filter(Boolean).join(' ') + (x.email ? ' di email: ' + x.email : ''));
+  return orang.length || n.wa ? `dapat menghubungi ${undDan(orang, ' atau ')}${n.wa ? (orang.length ? ', atau ' : '') + 'WhatsApp ' + n.wa : ''}.` : '';
+}
+function undData(kumpul) {
+  const k = D.keg, x = k.DOKUMEN.UND, I = D.init, ketua = pejabat(k.KETUA) || { NAMA: '', JABATAN: '' };
+  const semua = kumpul.flatMap(b => b.baris), gab = kumpul.length > 1, jam = t => String(t || '').replace(':', '.');
+  const mets = [...new Set(semua.slice().sort((a, b) => (a.tgl + a.mulai).localeCompare(b.tgl + b.mulai)).map(r => r.met))];
+  const tgl = [...new Set(semua.map(r => r.tgl).filter(Boolean))].sort(), th = (x.tgl || tgl[0] || today()).slice(0, 4);
+  const nama = mets.map(m => `${{ BAPAK: 'Bapak', IBU: 'Ibu' }[undSapaan(m)] || 'Bapak/Ibu'} ${undNama(m)}`);
+  // tempat: hanya lokasi ruang yang dipakai asesor ini; lokasi yang alamatnya sama ditulis sekali
+  const tempat = [];
+  [...new Set(semua.map(r => r.lokasi).filter(Boolean))].forEach(n => { const a = (I.lokasi.find(l => l['NAMA LOKASI'] === n) || {})['ALAMAT LENGKAP'] || '', g = tempat.find(y => y.a === a); if (g) g.n.push(n); else tempat.push({ a, n: [n] }); });
+  const baris = tempat.flatMap(g => [undDan(g.n, ' dan ') + (g.a ? ',' : ''), g.a]).filter(Boolean);
+  const mulai = [...new Set(kumpul.map(b => String(b.k['WAKTU MULAI'] || '').trim()).filter(Boolean))].map(w => jam(w) + (/selesai/i.test(w) ? '' : ' - selesai'));
+  const batch = undDan(kumpul.map(b => String(b.k.BATCH).trim()), ' & '), skema = String(k['SKEMA SINGKAT'] || '').replace(/^Skema\s+/i, ''), kontak = undKontak();
+  const rundown = semua.map((r, i) => ({ NO: String(i + 1), BATCH: r.batch, TANGGAL: tglPanjang(r.tgl).toUpperCase(), JAM: r.mulai ? `${jam(r.mulai)} - ${jam(r.selesai) || 'selesai'}` : '', RUANG: r.ruang, ASESOR: undNama(r.met).toUpperCase(), G_BATCH: r.id, G_TANGGAL: r.id + '|' + r.tgl }));
+  return { batch, v: {
+    NO_UND: `${UND.pre}${x.no.trim() || '         '}/${th}`, TGL_UND: tglPanjang(x.tgl) || `                          ${th}`,
+    PENERIMA: nama.length > 1 ? nama : [], PENERIMA_SATU: nama.length === 1 ? nama[0] : '',
+    PERIHAL: `Pelaksanaan Uji Sertifikasi Skema ${skema} Batch ${batch} di LSP Bank Mandiri`, SKEMA_UND: skema,
+    TANGGAL_UJI: undDan(tgl.map(tglPanjang), ' & '), WAKTU_UND: undDan(mulai, ' dan '), TEMPAT: baris[0] || '', TEMPAT_LANJUT: baris.slice(1),
+    KALIMAT_KONTAK: 'Untuk informasi lebih lanjut terkait Sertifikasi tersebut ' + (kontak || 'dapat menghubungi Lembaga Sertifikasi Profesi Bank Mandiri.'),
+    NAMA_KETUA: ketua.NAMA, JABATAN_KETUA: ketua.JABATAN || 'Ketua',
+    ASESOR_UND: mets.flatMap((m, i) => { const t = [...new Set(semua.filter(r => r.met === m).map(r => r.tgl))].sort(); return t.map(y => ({ NO: String(i + 1), MET: m, NAMA: undNama(m).toUpperCase(), TANGGAL: tglPanjang(y).toUpperCase(), G_MET: m })); }),
+    RUNDOWN: rundown, RUNDOWN_GAB: rundown, RUNDOWN_ADA: gab ? '' : '1', GABUNGAN: gab ? '1' : '' } };
+}
+/** Hasil: [nama file, isi Word]. */
+async function undBuat(gambar) {
+  if (!D.tpl.undangan) throw new Error('Code.gs di Apps Script belum versi terbaru. Ganti isinya, lalu deploy versi baru.');
+  const kumpul = await undKumpul(), { v, batch } = undData(kumpul), k = D.keg;
+  if (!v.ASESOR_UND.length) throw new Error('Tidak ada asesor non-aktif di jadwal.');
+  const blob = await dokRakit('UND', D.tpl.undangan, D.tpl.logo, v, k.DOKUMEN.UND.ttd === 'GAMBAR' ? [['KETUA', gambar[k.KETUA]]] : []);
+  return [`${UND.t} - ${k['SKEMA SINGKAT']} Batch ${batch}`.replace(/[\\/:*?"<>|]+/g, '-') + '.docx', blob];
+}
+async function undUnduh(tombol) {
+  if (!(await dokSimpan())) return;
+  tombol.disabled = true; busy(true);
+  try {
+    await dokSiap();
+    await dokSerahkan([await undBuat(dokButuhTtd(['UND']).length ? await api('dok_ttd', { id: D.keg.ID, dokumen: ['UND'], untuk: 'UNDUH' }) : {})]);
+  } catch (e) { toast(e.message, 'danger'); } finally { tombol.disabled = false; busy(false); }
+}
+/** Kartu di langkah Dokumen. pratinjau(tampilkan): menggambar ulang pratinjau; tampilkan = pindah ke surat ini. */
+function undKartu(pratinjau) {
+  const k = D.keg, x = k.DOKUMEN.UND, kartu = h('div', { class: 'dk-card p-0 mb-0 mt-3 overflow-hidden', id: 'dk-und' });
+  const catatan = h('div'), tb = h('tbody'), jml = h('span', { class: 'badge text-bg-warning' }), panel = h('div');
+  let giliran = 0;
+  const ubah = () => { dokKotor(); cek(); pratinjau(true); };
+  const cek = () => {
+    const isi = [], n = (D.init.undangan || {}).narahubung || { orang: [], wa: '' }, ketua = pejabat(k.KETUA);
+    const mets = [...tb.querySelectorAll('tr[data-met]')].map(r => r.dataset.met), tanpa = mets.filter(m => !undSapaan(m));
+    if (tanpa.length) isi.push(`Pilih Bapak atau Ibu untuk ${undDan(tanpa.map(undNama), ' dan ')}. Sebelum dipilih, tertulis "Bapak/Ibu"`);
+    if (!x.no.trim()) isi.push('Nomor surat belum diisi');
+    if (!x.tgl) isi.push('Tanggal surat belum diisi');
+    if (!n.orang.length && !n.wa) isi.push('Narahubung belum diisi');
+    if (!ketua) isi.push('Ketua LSP belum dipilih di Data kegiatan');
+    else if (x.ttd === 'GAMBAR' && !ketua.ada_ttd) isi.push(`Gambar tanda tangan ${ketua.NAMA} belum diunggah`);
+    catatan.replaceChildren(...(isi.length ? [h('div', { class: 'dk-note w mt-3 mb-0' }, h('i', { class: 'fas fa-triangle-exclamation me-2' }), 'Perlu dicek:', h('ul', null, isi.map(t => h('li', { text: t }))))] : []));
+  };
+  const pilihSapaan = met => h('div', { class: 'btn-group btn-group-sm', role: 'group', 'aria-label': 'Sapaan ' + undNama(met) }, [['BAPAK', 'Bapak'], ['IBU', 'Ibu']].map(([v, t]) =>
+    h('button', { type: 'button', class: 'btn ' + (undSapaan(met) === v ? 'btn-navy' : 'btn-outline-secondary'), 'aria-pressed': String(undSapaan(met) === v), onclick: async e => {
+      if (undSapaan(met) === v) return;
+      const grup = e.currentTarget.parentElement; grup.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try { D.init.undangan.sapaan = await api('dok_undangan_sapaan', { met, sapaan: v }); } catch (er) { toast(er.message, 'danger'); }
+      if (!kartu.isConnected) return;
+      grup.replaceWith(pilihSapaan(met)); cek(); pratinjau(true);
+    } }, t)));
+  const isiTabel = kumpul => {
+    const semua = kumpul.flatMap(b => b.baris), mets = [...new Set(semua.map(r => r.met))];
+    jml.textContent = `${mets.length} asesor`;
+    tb.replaceChildren(...mets.map(m => h('tr', { 'data-met': m, onclick: e => { if (!e.target.closest('button')) pratinjau(true); } },
+      h('td', { 'data-label': 'Asesor' }, h('span', { class: 'fw-semibold', text: undNama(m) }), h('div', { class: 'small text-muted', text: m })),
+      h('td', { 'data-label': 'Status pegawai' }, h('span', { class: 'badge text-bg-' + (undStatus(m) === 'TERMINATE' ? 'danger' : 'secondary'), text: UND_STATUS[undStatus(m)] })),
+      h('td', { 'data-label': 'Jadwal', class: 'small' }, kumpul.map(b => { const s = [...new Set(b.baris.filter(r => r.met === m).map(r => r.sesi))]; return s.length ? h('div', { text: (kumpul.length > 1 ? `Batch ${String(b.k.BATCH).trim()}: sesi ` : 'Sesi ') + s.join(', ') }) : null; })),
+      h('td', { 'data-label': 'Sapaan' }, pilihSapaan(m)))));
+    cek();
+  };
+  const muat = async () => {
+    const no = ++giliran;
+    try { const z = await undKumpul(); if (no === giliran) isiTabel(z); } catch (e) { if (no === giliran && kartu.isConnected) toast(e.message, 'danger'); }
+  };
+  const tglAwal = z => ((z.ringkas || {}).tanggal || [])[0] || '';
+  const gambarPanel = () => {
+    const pilih = undGabung(k).map(z => z.ID), sama = D.init.kegiatan.filter(z => z.ID !== k.ID && z['KODE SKEMA LSP'] === k['KODE SKEMA LSP']);
+    if (!pilih.length && !D.undBuka) {
+      panel.replaceChildren(...(sama.length ? [h('button', { type: 'button', class: 'btn btn-link btn-sm p-0 mt-2', onclick: () => { D.undBuka = true; gambarPanel(); } }, h('i', { class: 'fas fa-layer-group me-1' }), 'Gabungkan dengan batch lain')] : []));
+      return;
+    }
+    const ini = (D.sesi.map(s => s.tanggal).filter(Boolean).sort())[0] || today(), jauh = z => tglAwal(z) ? Math.abs(tglD(tglAwal(z)) - tglD(ini)) : Infinity;
+    const dekat = sama.slice().sort((a, b) => jauh(a) - jauh(b) || (b.DIUBAH || '').localeCompare(a.DIUBAH || '')), daftar = sama.filter(z => pilih.includes(z.ID) || dekat.indexOf(z) < 6);
+    daftar.sort((a, b) => (tglAwal(a) || '9999').localeCompare(tglAwal(b) || '9999'));
+    const baris = (z, on, mati, ket) => h('label', { class: 'd-flex align-items-start gap-2 py-1 small' + (mati && !on ? ' text-muted' : '') },
+      h('input', { type: 'checkbox', class: 'form-check-input mt-1 flex-shrink-0', checked: on, disabled: mati, onchange: e => {
+        x.gabung = undGabung(k).map(y => y.ID).filter(y => y !== z.ID).concat(e.target.checked ? [z.ID] : []);
+        if (x.gabung.length > 5) { x.gabung = x.gabung.slice(0, 5); toast('Paling banyak 6 batch dalam satu surat.', 'warning'); gambarPanel(); }
+        ubah(); muat();
+      } }), h('span', null, h('b', { text: 'Batch ' + z.BATCH }), ket));
+    panel.replaceChildren(h('div', { class: 'small fw-semibold mt-3 mb-1', text: 'Batch dalam surat ini' }), h('div', { class: 'border rounded px-3 py-2', style: 'background:#f8fafc' },
+      baris(k, true, true, `, ${tglGabung(D.sesi.map(s => s.tanggal)) || 'tanggal belum diisi'} (kegiatan ini)`),
+      daftar.map(z => { const on = pilih.includes(z.ID), n = (z.ringkas.nonaktif || []).length, t = tglGabung(z.ringkas.tanggal);
+        return baris(z, on, !on && (!t || !n), !t ? ', jadwal belum diisi' : `, ${t}, ${n ? n + ' asesor non-aktif' : 'tidak ada asesor non-aktif'}`); }),
+      h('div', { class: 'small text-muted mt-1', text: 'Hanya batch dengan skema yang sama' + (sama.length > daftar.length ? ', yang tanggalnya paling dekat.' : '.') })));
+  };
+  // batch ini sudah masuk surat gabungan milik kegiatan lain
+  const induk = D.init.kegiatan.filter(z => z.ID !== k.ID && z['KODE SKEMA LSP'] === k['KODE SKEMA LSP'] && (((z.DOKUMEN || {}).UND || {}).gabung || []).includes(k.ID));
+  kartu.append(h('div', { class: 'd-flex align-items-center gap-2 px-3 pt-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)' }, h('i', { class: 'fas fa-envelope me-2' }), 'Surat undangan asesor non-aktif'), jml),
+    h('div', { class: 'small text-muted px-3 pt-1 pb-2', text: 'Muncul karena ada asesor terjadwal yang sudah pensiun atau terminate. Satu surat untuk semuanya.' }),
+    induk.length ? h('div', { class: 'dk-note mx-3' }, h('i', { class: 'fas fa-circle-info me-2' }), `Batch ini sudah digabung di surat ${undDan(induk.map(dokJudul), ' dan ')}, jadi tidak perlu surat sendiri.`) : null,
+    h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['Asesor', 'Status pegawai', 'Jadwal', 'Sapaan'].map(t => h('th', { text: t })))), tb),
+    h('div', { class: 'p-3 pt-0 border-top' }, panel,
+      h('div', { class: 'd-flex flex-wrap align-items-end gap-3 mt-3' },
+        h('div', null, h('div', { class: 'small fw-semibold mb-1', text: 'Nomor surat' }), h('div', { class: 'dk-no small' }, UND.pre, h('input', { class: 'form-control form-control-sm', value: x.no, maxlength: 30, 'aria-label': 'Nomor surat undangan', oninput: e => { x.no = e.target.value; dokKotor(); }, onchange: ubah }), '/' + (x.tgl || D.sesi.map(s => s.tanggal).filter(Boolean).sort()[0] || today()).slice(0, 4))),
+        h('div', null, h('div', { class: 'small fw-semibold mb-1', text: 'Tanggal surat' }), h('input', { type: 'date', class: 'form-control form-control-sm', value: x.tgl, 'aria-label': 'Tanggal surat undangan', oninput: e => { x.tgl = e.target.value; dokKotor(); }, onchange: ubah })),
+        h('div', null, h('div', { class: 'small fw-semibold mb-1', text: 'Tanda tangan' }), h('select', { class: 'form-select form-select-sm', 'aria-label': 'Tanda tangan undangan', onchange: e => { x.ttd = e.target.value; ubah(); } }, h('option', { value: '', text: 'Kosong' }), h('option', { value: 'GAMBAR', text: 'Gambar', selected: x.ttd === 'GAMBAR' }))),
+        h('div', { class: 'ms-auto d-flex gap-2' }, h('button', { class: 'btn btn-sm btn-light border', type: 'button', onclick: () => pratinjau(true, true) }, 'Pratinjau'),
+          h('button', { class: 'btn btn-sm btn-gold', type: 'button', onclick: e => undUnduh(e.currentTarget) }, h('i', { class: 'fas fa-download me-1' }), 'Unduh Word'))),
+      h('div', { class: 'small text-muted mt-3' }, h('i', { class: 'fas fa-address-book me-1' }), 'Narahubung: ' + (((D.init.undangan || {}).narahubung || { orang: [] }).orang.map(o => o.nama).join(', ') || 'belum diisi') + '. ',
+        h('button', { type: 'button', class: 'btn btn-link btn-sm p-0 align-baseline', onclick: () => { D.tab = 'pej'; viewDok(); const n = $('dk-narahubung'); if (n) n.scrollIntoView({ block: 'center' }); } }, 'Ubah narahubung')),
+      catatan));
+  isiTabel([{ k, baris: undBaris(k, undJadwalIni()) }]); gambarPanel();
+  if (undGabung(k).length) muat();
+  return kartu;
+}
+/** Formulir narahubung di sub-tab Pejabat & tanda tangan. Isian yang belum disimpan tetap ada saat pindah tab. */
+function undNarahubung() {
+  const asal = D.init.undangan.narahubung, salin = () => { const o = asal.orang.map(x => Object.assign({}, x)); return { orang: o.length ? o : [{ sapaan: 'Sdri.', nama: '', email: '' }], wa: asal.wa }; };
+  const d = D.nh || salin(), daftar = h('div'), contoh = h('div', { class: 'dk-note my-3' });
+  const ubah = () => { D.nh = d; setKotor(true); lihat(); };
+  const lihat = () => { const lama = D.init.undangan.narahubung; D.init.undangan.narahubung = { orang: d.orang.filter(x => x.nama.trim()), wa: d.wa.trim() }; const t = undKontak(); D.init.undangan.narahubung = lama; contoh.replaceChildren(h('b', { text: 'Tertulis di surat: ' }), t || 'belum ada narahubung.'); };
+  const kolom = (label, isi, kls) => h('div', { class: kls }, h('label', { class: 'small fw-semibold w-100' }, label, isi));
+  const gambar = () => daftar.replaceChildren(...d.orang.map((o, i) => h('div', { class: 'row g-2 mb-2 align-items-end' },
+    kolom('Sapaan', h('select', { class: 'form-select mt-1', 'aria-label': `Sapaan narahubung ${i + 1}`, onchange: e => { o.sapaan = e.target.value; ubah(); } }, ['Sdri.', 'Sdr.', 'Ibu', 'Bapak'].map(s => h('option', { value: s, text: s, selected: o.sapaan === s }))), 'col-4 col-md-2'),
+    kolom('Nama', h('input', { class: 'form-control mt-1', value: o.nama, maxlength: 80, 'aria-label': `Nama narahubung ${i + 1}`, oninput: e => { o.nama = e.target.value; ubah(); } }), 'col-8 col-md-4'),
+    kolom('Email', h('input', { class: 'form-control mt-1', type: 'email', value: o.email, maxlength: 120, 'aria-label': `Email narahubung ${i + 1}`, oninput: e => { o.email = e.target.value; ubah(); } }), 'col-9 col-md-5'),
+    h('div', { class: 'col-3 col-md-1' }, h('button', { type: 'button', class: 'btn btn-outline-secondary', 'aria-label': `Hapus narahubung ${i + 1}`, onclick: () => { d.orang.splice(i, 1); if (!d.orang.length) d.orang.push({ sapaan: 'Sdri.', nama: '', email: '' }); ubah(); gambar(); } }, h('i', { class: 'fas fa-trash' }))))),
+    d.orang.length < 3 ? h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: () => { d.orang.push({ sapaan: 'Sdri.', nama: '', email: '' }); ubah(); gambar(); } }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah narahubung') : '');
+  gambar(); lihat();
+  return h('div', { class: 'dk-card mt-3', id: 'dk-narahubung' }, h('h6', { class: 'mb-1', text: 'Narahubung surat undangan' }), h('div', { class: 'small text-muted mb-3', text: 'Dipakai di surat undangan untuk asesor non-aktif, dan berlaku untuk surat yang dibuat setelah disimpan.' }), daftar,
+    h('div', { class: 'row g-2 mt-2' }, kolom('WhatsApp', h('input', { class: 'form-control mt-1', type: 'tel', value: d.wa, maxlength: 25, 'aria-label': 'WhatsApp narahubung', oninput: e => { d.wa = e.target.value; ubah(); } }), 'col-md-4')), contoh,
+    h('button', { type: 'button', class: 'btn btn-gold', onclick: async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try { D.init.undangan.narahubung = await api('dok_undangan_narahubung', d); D.nh = null; setKotor(dokAdaKotor()); toast('Narahubung disimpan'); const n = $('dk-narahubung'); if (n) n.replaceWith(undNarahubung()); }
+      catch (er) { toast(er.message, 'danger'); b.disabled = false; }
+    } }, 'Simpan narahubung'));
 }
 
 // --- pejabat & tanda tangan
@@ -2898,7 +3084,7 @@ function dokPejabat(box) {
     h('div', { class: 'd-flex align-items-center p-3' }, h('h6', { class: 'fw-bold mb-0', style: 'color:var(--navy)', text: 'Pejabat penanda tangan' }), h('span', { id: 'dk-urut', class: 'small text-muted ms-3' }),
       isSuper() ? h('button', { class: 'btn btn-sm btn-gold ms-auto', type: 'button', onclick: () => buka(null) }, h('i', { class: 'fas fa-plus me-1' }), 'Tambah pejabat') : null),
     h('div', { class: 'table-responsive' }, h('table', { class: 'dk-tbl' }, h('thead', null, h('tr', null, ['No', 'Nama dan jabatan', 'Peran', 'Dipakai di dokumen', 'Tanda tangan', ''].map((x, i) => h('th', { class: i ? '' : 'dk-no', text: x })))), tb)), awal));
-  box.append(h('div', { class: 'row g-3' }, kiri, form),
+  box.append(h('div', { class: 'row g-3' }, kiri, form), S.view === 'dok' && D.init.undangan ? undNarahubung() : '',
     h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-circle-info me-2' }), 'Daftar ini sama di Dokumen Pra dan Pasca Asesmen. Urutannya dipakai juga di pilihan nama saat mengisi kegiatan.'),
     h('div', { class: 'dk-note' }, h('i', { class: 'fas fa-lock me-2' }), 'Gambar tanda tangan disimpan di spreadsheet, tidak di GitHub. Hanya Superadmin yang bisa menggantinya. Setiap pemakaian tercatat di Riwayat Perubahan.'));
 }
