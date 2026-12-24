@@ -784,6 +784,8 @@
             try { b[1](d); } catch (e) { /* bagian lain tetap tampil */ }
         });
         document.documentElement.setAttribute('data-sumber', 'spreadsheet');
+        // header & footer bersama (layout.js) ikut memakai isi sheet KONTEN
+        try { document.dispatchEvent(new CustomEvent('lspbm:data', { detail: d })); } catch (e) { /* browser lama */ }
     }
     function ambilApi() {
         if (!/^https?:\/\//i.test(API_URL)) { return Promise.reject(new Error('API_URL belum diisi')); }
@@ -814,6 +816,11 @@
         }
         tandaStatus(false);
         ambilApi().then(function (d) { simpanSesi(d); render(d); }).catch(function () { tandaStatus(true); });
+    }
+    // Halaman yang belum memuat layout.js (mis. hasil build lama): muat otomatis dari folder yang sama.
+    if (!window.LSPBM_LAYOUT) {
+        var sk = document.querySelector('script[src*="data-sheet.js"]');
+        if (sk) { var ly = document.createElement('script'); ly.src = sk.src.replace(/data-sheet\.js(\?[^#]*)?$/, 'layout.js$1'); document.body.appendChild(ly); }
     }
     try { localStorage.removeItem('lspbm_public_v1'); localStorage.removeItem('lspbm_public_v2'); } catch (e) { /* abaikan */ }
     muat();
