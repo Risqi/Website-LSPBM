@@ -148,7 +148,6 @@
         w.appendChild(kiri);
         if (!nomorQr(x)) { return w; }
         var q = buatQr(linkQr(x));
-        kiri.appendChild(el('div', 'qr-ket', 'Pindai QR untuk cek keaslian sertifikat.'));
         var b = el('div', 'cek-qr');
         b.appendChild(svgQr(q));
         w.appendChild(b);
