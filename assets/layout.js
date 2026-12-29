@@ -25,7 +25,7 @@
         email_admin: 'lsp.bankmandiri@gmail.com',
         jam_kerja: 'Senin - Jumat, 08.00 - 17.00 WIB',
         alamat_kantor: 'Menara Mandiri Lantai 4, Jl. Daan Mogot No. 3, Wijayakusuma, Grogol Petamburan, Jakarta Barat 11460',
-        link_maps: 'https://www.google.com/maps/search/?api=1&query=Menara+Mandiri+Jl.+Daan+Mogot+No.+3+Jakarta+Barat',
+        link_maps: 'https://maps.app.goo.gl/EiVXUBbKe9jxoVVSA',
         nomor_lisensi: 'BNSP-LSP-2446-ID',
         kalimat_footer: 'Mewujudkan SDM perbankan yang kompeten, profesional, dan terstandarisasi BNSP.',
         nama_pengembang: 'M. Achsanul Muchlis Al-Risqi'
